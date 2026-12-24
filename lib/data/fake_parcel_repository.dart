@@ -1,0 +1,88 @@
+import '../models/parcel.dart';
+import '../models/parcel_status.dart';
+import 'parcel_repository.dart';
+
+class FakeParcelRepository implements ParcelRepository {
+  FakeParcelRepository({List<Parcel>? parcels})
+    : _parcels = List.unmodifiable(parcels ?? sampleParcels);
+
+  static const demoUserId = 'demo-user';
+
+  final List<Parcel> _parcels;
+
+  static final List<Parcel> sampleParcels = List.unmodifiable([
+    Parcel(
+      trackingId: 'UBC-202612-001',
+      userId: demoUserId,
+      title: 'Өвлийн хүрэм',
+      store: 'Taobao',
+      status: ParcelStatus.transit,
+      weightKg: 1.8,
+      priceMnt: 18000,
+      eta: DateTime(2026, 12, 28),
+      createdAt: DateTime(2026, 12, 12, 9),
+      updatedAt: DateTime(2026, 12, 22, 14),
+      timeline: [
+        ParcelTimelineEntry(
+          title: 'Захиалга бүртгэгдлээ',
+          time: DateTime(2026, 12, 12, 9),
+        ),
+        ParcelTimelineEntry(
+          title: 'Эрээн агуулахад хүлээн авлаа',
+          time: DateTime(2026, 12, 16, 11),
+        ),
+        ParcelTimelineEntry(
+          title: 'Улаанбаатар руу хөдөллөө',
+          time: DateTime(2026, 12, 22, 14),
+        ),
+      ],
+    ),
+    Parcel(
+      trackingId: 'UBC-202612-002',
+      userId: demoUserId,
+      title: 'Ноосон цамц',
+      store: '1688',
+      status: ParcelStatus.warehouse,
+      weightKg: 0.7,
+      priceMnt: 7000,
+      eta: DateTime(2026, 12, 30),
+      createdAt: DateTime(2026, 12, 17, 10),
+      updatedAt: DateTime(2026, 12, 21, 16),
+      timeline: [
+        ParcelTimelineEntry(
+          title: 'Захиалга бүртгэгдлээ',
+          time: DateTime(2026, 12, 17, 10),
+        ),
+        ParcelTimelineEntry(
+          title: 'Эрээн агуулахад хүлээн авлаа',
+          time: DateTime(2026, 12, 21, 16),
+        ),
+      ],
+    ),
+    Parcel(
+      trackingId: 'UBC-202612-003',
+      userId: demoUserId,
+      title: 'Арьсан цүнх',
+      store: 'Taobao',
+      status: ParcelStatus.registered,
+      weightKg: 1.2,
+      priceMnt: 12000,
+      eta: DateTime(2027, 1, 3),
+      createdAt: DateTime(2026, 12, 20, 13),
+      updatedAt: DateTime(2026, 12, 20, 13),
+      timeline: [
+        ParcelTimelineEntry(
+          title: 'Захиалга бүртгэгдлээ',
+          time: DateTime(2026, 12, 20, 13),
+        ),
+      ],
+    ),
+  ]);
+
+  @override
+  Future<List<Parcel>> getParcels({required String userId}) async {
+    return List.unmodifiable(
+      _parcels.where((parcel) => parcel.userId == userId),
+    );
+  }
+}
