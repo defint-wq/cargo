@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../models/parcel_status.dart';
 import '../screens/add/add_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/parcels/parcels_screen.dart';
@@ -21,7 +22,15 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/parcels',
-              builder: (context, state) => const ParcelsScreen(),
+              builder: (context, state) => ParcelsScreen(
+                group: ParcelStatusGroup.values
+                    .where(
+                      (group) =>
+                          group.name == state.uri.queryParameters['group'],
+                    )
+                    .firstOrNull,
+                trackingId: state.uri.queryParameters['tracking'],
+              ),
             ),
           ],
         ),

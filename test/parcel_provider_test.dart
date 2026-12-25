@@ -54,4 +54,9 @@ class _FailingParcelRepository implements ParcelRepository {
   Future<List<Parcel>> getParcels({required String userId}) async {
     throw failure;
   }
+
+  @override
+  Future<void> addParcel({required Parcel parcel}) async {
+    throw failure;
+  }
 }

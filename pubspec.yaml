@@ -37,6 +37,7 @@ dependencies:
   google_fonts: ^6.2.1
   go_router: ^18.2.1
   lucide_icons_flutter: ^4.0.5
+  barcode_widget: ^2.0.5
 
 dev_dependencies:
   flutter_test:

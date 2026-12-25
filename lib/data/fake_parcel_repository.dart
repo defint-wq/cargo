@@ -4,9 +4,10 @@ import 'parcel_repository.dart';
 
 class FakeParcelRepository implements ParcelRepository {
   FakeParcelRepository({List<Parcel>? parcels})
-    : _parcels = List.unmodifiable(parcels ?? sampleParcels);
+    : _parcels = List.of(parcels ?? sampleParcels);
 
   static const demoUserId = 'demo-user';
+  static final shared = FakeParcelRepository();
 
   final List<Parcel> _parcels;
 
@@ -84,5 +85,10 @@ class FakeParcelRepository implements ParcelRepository {
     return List.unmodifiable(
       _parcels.where((parcel) => parcel.userId == userId),
     );
+  }
+
+  @override
+  Future<void> addParcel({required Parcel parcel}) async {
+    _parcels.add(parcel);
   }
 }

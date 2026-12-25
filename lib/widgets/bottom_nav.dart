@@ -6,10 +6,16 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/theme.dart';
 
 class BottomNav extends StatelessWidget {
-  const BottomNav({required this.currentIndex, required this.onTap, super.key});
+  const BottomNav({
+    required this.currentIndex,
+    required this.onTap,
+    this.showArrivalDot = false,
+    super.key,
+  });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final bool showArrivalDot;
 
   static const _items = [
     (label: 'Нүүр', icon: LucideIcons.house),
@@ -119,6 +125,7 @@ class BottomNav extends StatelessWidget {
                                   label: _items[index].label,
                                   icon: _items[index].icon,
                                   selected: index == currentIndex,
+                                  showDot: index == 1 && showArrivalDot,
                                   onTap: () => onTap(index),
                                 ),
                               ),
@@ -142,12 +149,14 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
+    required this.showDot,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
   final bool selected;
+  final bool showDot;
   final VoidCallback onTap;
 
   @override
@@ -155,7 +164,7 @@ class _NavItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: showDot ? '$label, ирсэн ачаатай' : label,
       child: InkWell(
         onTap: onTap,
         borderRadius: AppRadii.pill,
@@ -169,10 +178,36 @@ class _NavItem extends StatelessWidget {
                 child: SizedBox(
                   width: 34,
                   height: 34,
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: selected ? AppColors.obsidian : AppColors.muted,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Center(
+                        child: Icon(
+                          icon,
+                          size: 20,
+                          color: selected
+                              ? AppColors.obsidian
+                              : AppColors.muted,
+                        ),
+                      ),
+                      if (showDot)
+                        Positioned(
+                          top: 2,
+                          right: 2,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: AppColors.emerald,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
