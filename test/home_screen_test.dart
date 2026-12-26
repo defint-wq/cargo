@@ -1,14 +1,24 @@
+import 'package:cargo/data/fake_parcel_repository.dart';
 import 'package:cargo/models/parcel_status.dart';
+import 'package:cargo/providers/parcel_provider.dart';
 import 'package:cargo/screens/home/home_screen.dart';
 import 'package:cargo/screens/parcels/parcels_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   testWidgets('status counter opens a parcel list filtered to that group', (
     tester,
   ) async {
+    final provider = ParcelProvider(FakeParcelRepository());
+    addTearDown(provider.dispose);
+    await provider.loadParcels(
+      userId: FakeParcelRepository.demoUserId,
+      ownerName: 'Demo User',
+      ownerPhone: '99112233',
+    );
     final router = GoRouter(
       routes: [
         GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
@@ -27,7 +37,12 @@ void main() {
     );
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: provider,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Онцлох ачаа'), findsOneWidget);

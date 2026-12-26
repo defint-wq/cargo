@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/fake_parcel_repository.dart';
-import '../../models/parcel.dart';
 import '../../models/parcel_status.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/parcel_provider.dart';
 import '../../widgets/bottom_nav.dart';
 
 class HomeShell extends StatefulWidget {
@@ -16,29 +17,42 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  late final Future<List<Parcel>> _parcels = FakeParcelRepository.shared
-      .getParcels(userId: FakeParcelRepository.demoUserId);
+  String? _loadedAccountKey;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final auth = context.read<AuthProvider>();
+    final account = auth.account;
+    if (account == null) return;
+    final accountKey = '${account.uid}:${account.isAdmin}';
+    if (accountKey == _loadedAccountKey) return;
+    _loadedAccountKey = accountKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ParcelProvider>().loadParcels(
+        userId: account.uid,
+        ownerName: account.name,
+        ownerPhone: account.phone,
+        isAdmin: account.isAdmin,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Parcel>>(
-      future: _parcels,
-      builder: (context, snapshot) {
-        final hasArrivedParcel =
-            snapshot.data?.any(
-              (parcel) => parcel.status == ParcelStatus.arrived,
-            ) ??
-            false;
-        return Scaffold(
-          body: widget.navigationShell,
-          extendBody: true,
-          bottomNavigationBar: BottomNav(
-            currentIndex: widget.navigationShell.currentIndex,
-            onTap: widget.navigationShell.goBranch,
-            showArrivalDot: hasArrivedParcel,
-          ),
-        );
-      },
+    final parcels = context.watch<ParcelProvider>().parcels;
+    final hasArrivedParcel = parcels.any(
+      (parcel) => parcel.status == ParcelStatus.arrived,
+    );
+    return Scaffold(
+      body: widget.navigationShell,
+      extendBody: true,
+      bottomNavigationBar: BottomNav(
+        currentIndex: widget.navigationShell.currentIndex,
+        onTap: widget.navigationShell.goBranch,
+        showArrivalDot: hasArrivedParcel,
+      ),
     );
   }
 }

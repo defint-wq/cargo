@@ -8,6 +8,7 @@ import '../models/parcel_status.dart';
 Future<void> showParcelDetails(BuildContext context, Parcel parcel) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
@@ -58,16 +59,14 @@ class _ParcelDetailSheet extends StatelessWidget {
                     children: [
                       Text(
                         parcel.title,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 5),
                       Text(
                         parcel.store,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: AppColors.muted),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: AppColors.muted),
                       ),
                     ],
                   ),
@@ -123,34 +122,89 @@ class _ParcelDetailSheet extends StatelessWidget {
                 Expanded(
                   child: _ParcelMetric(
                     label: 'Жин',
-                    value: '${_formatWeight(parcel.weightKg)} кг',
+                    value: parcel.weightKg == null
+                        ? 'Агуулахад бүртгэнэ'
+                        : '${_formatWeight(parcel.weightKg!)} кг',
                     icon: Icons.scale_outlined,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _ParcelMetric(
-                    label: 'Үнэ',
-                    value: '${_formatPrice(parcel.priceMnt)} ₮',
+                    label: 'Тээврийн үнэ',
+                    value: parcel.priceMnt == null
+                        ? 'Агуулахад бүртгэнэ'
+                        : '${_formatPrice(parcel.priceMnt!)} ₮',
                     icon: Icons.payments_outlined,
                   ),
                 ),
               ],
             ),
+            if (parcel.items.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Text(
+                'Захиалгын бараа',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              for (final item in parcel.items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: Text('${item.title} × ${item.quantity}')),
+                      const SizedBox(width: 12),
+                      Text('\$${item.price.toStringAsFixed(2)}'),
+                    ],
+                  ),
+                ),
+            ],
+            if (parcel.orderCustomerName.isNotEmpty ||
+                parcel.orderPhone.isNotEmpty ||
+                parcel.orderAddress.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(
+                'Захиалгын мэдээлэл',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              if (parcel.orderCustomerName.isNotEmpty)
+                Text('Хүлээн авагч: ${parcel.orderCustomerName}'),
+              if (parcel.orderPhone.isNotEmpty)
+                Text('Утас: ${parcel.orderPhone}'),
+              if (parcel.orderAddress.isNotEmpty)
+                Text('Хаяг: ${parcel.orderAddress}'),
+              if (parcel.store.isNotEmpty)
+                Text('Хүргэлт: ${_deliveryLabel(parcel.store)}'),
+            ],
+            if (parcel.ownerName.isNotEmpty ||
+                parcel.ownerPhone.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(
+                'Эзэмшигч',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              if (parcel.ownerName.isNotEmpty) Text('Нэр: ${parcel.ownerName}'),
+              if (parcel.ownerPhone.isNotEmpty)
+                Text('Утас: ${parcel.ownerPhone}'),
+            ],
             const SizedBox(height: 24),
             Text(
               'Хүргэлтийн явц',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 14),
             if (timeline.isEmpty)
               Text(
                 'Одоогоор явцын мэдээлэл алга.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.muted),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColors.muted),
               )
             else
               for (var index = 0; index < timeline.length; index++)
@@ -211,10 +265,8 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         status.label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: status.badgeColor,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: status.badgeColor, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -247,16 +299,14 @@ class _ParcelMetric extends StatelessWidget {
           const SizedBox(height: 9),
           Text(
             label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: AppColors.muted),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: AppColors.muted),
           ),
           const SizedBox(height: 3),
           Text(
             value,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -291,11 +341,7 @@ class _TimelineItem extends StatelessWidget {
                   ),
                 ),
                 if (!isLast)
-                  Container(
-                    width: 1,
-                    height: 38,
-                    color: AppColors.border,
-                  ),
+                  Container(width: 1, height: 38, color: AppColors.border),
               ],
             ),
           ),
@@ -307,16 +353,14 @@ class _TimelineItem extends StatelessWidget {
                 children: [
                   Text(
                     entry.title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     _formatDateTime(entry.time),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall?.copyWith(color: AppColors.muted),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: AppColors.muted),
                   ),
                 ],
               ),
@@ -343,3 +387,9 @@ String _formatPrice(int price) {
 
 String _formatDateTime(DateTime date) =>
     '${date.year}.${date.month.toString().padLeft(2, '0')}.${date.day.toString().padLeft(2, '0')}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+
+String _deliveryLabel(String delivery) => switch (delivery) {
+  'standard' => 'Энгийн хүргэлт',
+  'express' => 'Шуурхай хүргэлт',
+  _ => delivery,
+};

@@ -2,12 +2,15 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
-import '../../data/fake_parcel_repository.dart';
 import '../../models/parcel.dart';
 import '../../models/parcel_status.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/parcel_provider.dart';
 
 double calculateShippingFee({
   required double weightKg,
@@ -65,25 +68,52 @@ class _RegisterParcelTabState extends State<_RegisterParcelTab> {
   Future<void> _saveParcel() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final account = context.read<AuthProvider>().account;
+    if (account == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Нэвтэрсэн хэрэглэгчийн мэдээлэл олдсонгүй.'),
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     final now = DateTime.now();
+    final trackingId = _trackingController.text.toUpperCase().replaceAll(
+      RegExp('[^A-Z0-9]'),
+      '',
+    );
     final parcel = Parcel(
-      trackingId: _trackingController.text.trim().toUpperCase(),
-      userId: FakeParcelRepository.demoUserId,
+      trackingId: trackingId,
+      userId: account.uid,
       title: _descriptionController.text.trim(),
       store: _store,
       status: ParcelStatus.registered,
-      weightKg: 0.5,
-      priceMnt: calculateShippingFee(weightKg: 0.5, volumeM3: 0).round(),
-      eta: now.add(const Duration(days: 14)),
       createdAt: now,
       updatedAt: now,
       timeline: [ParcelTimelineEntry(title: 'Захиалга бүртгэгдлээ', time: now)],
+      ownerName: account.name,
+      ownerPhone: account.phone,
     );
 
-    await FakeParcelRepository.shared.addParcel(parcel: parcel);
-    if (!mounted) return;
-    context.go('/parcels');
+    try {
+      await context.read<ParcelProvider>().addParcel(parcel);
+      if (mounted) context.go('/parcels');
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ачаа хадгалж чадсангүй: ${error.message}')),
+        );
+      }
+    } on StateError catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ачаа хадгалж чадсангүй: ${error.message}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -120,9 +150,15 @@ class _RegisterParcelTabState extends State<_RegisterParcelTab> {
               hintText: 'Жишээ: UBC-202612-001',
               prefixIcon: Icons.qr_code_2_rounded,
             ),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'Трак кодоо оруулна уу.'
-                : null,
+            validator: (value) {
+              final normalized = (value ?? '').toUpperCase().replaceAll(
+                RegExp('[^A-Z0-9]'),
+                '',
+              );
+              return normalized.length >= 8 && normalized.length <= 20
+                  ? null
+                  : 'Трак код 8-20 латин үсэг, цифр байна.';
+            },
           ),
           const SizedBox(height: 18),
           _FieldLabel(label: 'Барааны тайлбар'),

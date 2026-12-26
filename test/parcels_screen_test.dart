@@ -3,17 +3,18 @@ import 'package:cargo/screens/parcels/parcels_screen.dart';
 import 'package:cargo/data/fake_parcel_repository.dart';
 import 'package:cargo/models/parcel.dart';
 import 'package:cargo/models/parcel_status.dart';
+import 'package:cargo/providers/parcel_provider.dart';
 import 'package:cargo/widgets/parcel_detail_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   testWidgets('warehouse filter includes registered and warehouse parcels', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: ParcelsScreen()));
-    await tester.pumpAndSettle();
+    await _pumpWithParcels(tester, const ParcelsScreen());
 
     await tester.tap(find.text('Агуулах'));
     await tester.pumpAndSettle();
@@ -26,8 +27,7 @@ void main() {
   testWidgets('search matches parcel titles and shows an empty state', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: ParcelsScreen()));
-    await tester.pumpAndSettle();
+    await _pumpWithParcels(tester, const ParcelsScreen());
 
     await tester.enterText(find.byType(TextField), 'цамц');
     await tester.pumpAndSettle();
@@ -63,8 +63,7 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(const MaterialApp(home: ParcelsScreen()));
-    await tester.pumpAndSettle();
+    await _pumpWithParcels(tester, const ParcelsScreen());
 
     await tester.tap(find.byTooltip('Трак код хуулах').first);
     await tester.pumpAndSettle();
@@ -83,8 +82,7 @@ void main() {
   });
 
   testWidgets('tapping a parcel card opens its detail sheet', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: ParcelsScreen()));
-    await tester.pumpAndSettle();
+    await _pumpWithParcels(tester, const ParcelsScreen());
 
     await tester.tap(find.text('Ноосон цамц'));
     await tester.pumpAndSettle();
@@ -142,4 +140,21 @@ void main() {
       findsOneWidget,
     );
   });
+}
+
+Future<void> _pumpWithParcels(WidgetTester tester, Widget screen) async {
+  final provider = ParcelProvider(FakeParcelRepository());
+  addTearDown(provider.dispose);
+  await provider.loadParcels(
+    userId: FakeParcelRepository.demoUserId,
+    ownerName: 'Demo User',
+    ownerPhone: '99112233',
+  );
+  await tester.pumpWidget(
+    ChangeNotifierProvider.value(
+      value: provider,
+      child: MaterialApp(home: screen),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

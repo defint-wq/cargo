@@ -1,0 +1,25 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "shoplite-d9bcc",
+          "appId": "1:388814948361:android:049ea2a08ce81befa3d0d8",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "shoplite-d9bcc",
+          "configurations": {
+            "android": "1:388814948361:android:049ea2a08ce81befa3d0d8",
+            "ios": "1:388814948361:ios:271a23f20511f9fca3d0d8"
+          }
+        }
+      }
+    }
+  }
+}

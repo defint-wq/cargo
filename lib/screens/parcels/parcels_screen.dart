@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
-import '../../data/fake_parcel_repository.dart';
 import '../../models/parcel.dart';
 import '../../models/parcel_status.dart';
+import '../../providers/parcel_provider.dart';
 import '../../widgets/parcel_detail_sheet.dart';
 
 class ParcelsScreen extends StatefulWidget {
@@ -30,10 +31,6 @@ enum _ParcelFilter {
 }
 
 class _ParcelsScreenState extends State<ParcelsScreen> {
-  late final Future<List<Parcel>> _parcels =
-      FakeParcelRepository.shared.getParcels(
-    userId: FakeParcelRepository.demoUserId,
-  );
   late final TextEditingController _searchController = TextEditingController(
     text: widget.trackingId ?? '',
   );
@@ -127,26 +124,27 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: FutureBuilder<List<Parcel>>(
-              future: _parcels,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'Ачааны мэдээлэл ачаалж чадсангүй: ${snapshot.error}',
-                      ),
-                    ),
-                  );
-                }
-                if (!snapshot.hasData) {
+            child: Builder(
+              builder: (context) {
+                final provider = context.watch<ParcelProvider>();
+                if (provider.state == ParcelLoadState.initial ||
+                    provider.state == ParcelLoadState.loading) {
                   return const Center(
                     child: CircularProgressIndicator(color: AppColors.cobalt),
                   );
                 }
+                if (provider.state == ParcelLoadState.error) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Ачааны мэдээлэл ачаалж чадсангүй: ${provider.error}',
+                      ),
+                    ),
+                  );
+                }
                 final query = _searchController.text.trim().toLowerCase();
-                final parcels = snapshot.data!.where((parcel) {
+                final parcels = provider.parcels.where((parcel) {
                   if (!_matchesFilter(parcel)) return false;
                   return query.isEmpty ||
                       parcel.trackingId.toLowerCase().contains(query) ||
@@ -284,12 +282,29 @@ class _ParcelListTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      parcel.title,
+                      parcel.items.isEmpty
+                          ? parcel.title
+                          : parcel.items
+                                .map(
+                                  (item) => '${item.title} ×${item.quantity}',
+                                )
+                                .join(', '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
+                    if (parcel.ownerName.isNotEmpty ||
+                        parcel.ownerPhone.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${parcel.ownerName} · ${parcel.ownerPhone}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: AppColors.muted),
+                      ),
+                    ],
                     const SizedBox(height: 5),
                     Row(
                       children: [
@@ -322,10 +337,7 @@ class _ParcelListTile extends StatelessWidget {
               const SizedBox(width: 8),
               Container(
                 constraints: const BoxConstraints(maxWidth: 105),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
                   color: parcel.status.badgeBackground,
                   borderRadius: AppRadii.pill,

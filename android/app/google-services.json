@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "388814948361",
+    "project_id": "shoplite-d9bcc",
+    "storage_bucket": "shoplite-d9bcc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:388814948361:android:049ea2a08ce81befa3d0d8",
+        "android_client_info": {
+          "package_name": "com.example.cargo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyD0jpoS_nChnObXPkkH9PAeYZ002YfH4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:388814948361:android:e7a526d0927accfca3d0d8",
+        "android_client_info": {
+          "package_name": "com.example.shoplite"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyD0jpoS_nChnObXPkkH9PAeYZ002YfH4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

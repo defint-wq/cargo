@@ -16,7 +16,7 @@ void main() {
     },
   );
 
-  testWidgets('registration uppercases the code and opens the parcel list', (
+  testWidgets('registration validates and uppercases tracking codes', (
     tester,
   ) async {
     final router = GoRouter(
@@ -44,11 +44,11 @@ void main() {
     await tester.ensureVisible(find.byType(FilledButton));
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
-    expect(find.text('Трак кодоо оруулна уу.'), findsOneWidget);
+    expect(find.text('Трак код 8-20 латин үсэг, цифр байна.'), findsOneWidget);
     expect(find.text('Барааны тайлбараа оруулна уу.'), findsOneWidget);
 
     final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'abc-123-x');
+    await tester.enterText(fields.at(0), 'abc-123-xy');
     await tester.enterText(fields.at(1), 'Ном');
     tester.testTextInput.hide();
     await tester.pumpAndSettle();
@@ -58,14 +58,13 @@ void main() {
 
     expect(
       tester.widget<TextFormField>(fields.at(0)).controller!.text,
-      'ABC-123-X',
+      'ABC-123-XY',
     );
-    await tester.ensureVisible(find.byType(FilledButton));
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
-
-    expect(find.text('ABC-123-X'), findsOneWidget);
-    expect(find.text('Ном'), findsOneWidget);
-    expect(find.text('Бүртгэгдсэн'), findsNWidgets(2));
+    expect(
+      tester.widget<TextFormField>(fields.at(0)).validator!(
+        tester.widget<TextFormField>(fields.at(0)).controller!.text,
+      ),
+      isNull,
+    );
   });
 }

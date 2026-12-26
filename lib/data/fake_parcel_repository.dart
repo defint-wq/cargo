@@ -81,9 +81,12 @@ class FakeParcelRepository implements ParcelRepository {
   ]);
 
   @override
-  Future<List<Parcel>> getParcels({required String userId}) async {
+  Future<List<Parcel>> getParcels({
+    required String userId,
+    bool isAdmin = false,
+  }) async {
     return List.unmodifiable(
-      _parcels.where((parcel) => parcel.userId == userId),
+      isAdmin ? _parcels : _parcels.where((parcel) => parcel.userId == userId),
     );
   }
 
@@ -91,4 +94,11 @@ class FakeParcelRepository implements ParcelRepository {
   Future<void> addParcel({required Parcel parcel}) async {
     _parcels.add(parcel);
   }
+
+  @override
+  Future<void> importShopLiteOrders({
+    required String userId,
+    required String ownerName,
+    required String ownerPhone,
+  }) async {}
 }

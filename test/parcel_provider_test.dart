@@ -23,6 +23,8 @@ void main() {
 
     final loading = provider.loadParcels(
       userId: FakeParcelRepository.demoUserId,
+      ownerName: 'Demo User',
+      ownerPhone: '99112233',
     );
     expect(provider.state, ParcelLoadState.loading);
 
@@ -38,7 +40,11 @@ void main() {
     final provider = ParcelProvider(_FailingParcelRepository(failure));
     addTearDown(provider.dispose);
 
-    await provider.loadParcels(userId: 'demo-user');
+    await provider.loadParcels(
+      userId: 'demo-user',
+      ownerName: 'Demo User',
+      ownerPhone: '99112233',
+    );
 
     expect(provider.state, ParcelLoadState.error);
     expect(provider.error, same(failure));
@@ -51,7 +57,10 @@ class _FailingParcelRepository implements ParcelRepository {
   final Object failure;
 
   @override
-  Future<List<Parcel>> getParcels({required String userId}) async {
+  Future<List<Parcel>> getParcels({
+    required String userId,
+    bool isAdmin = false,
+  }) async {
     throw failure;
   }
 
@@ -59,4 +68,11 @@ class _FailingParcelRepository implements ParcelRepository {
   Future<void> addParcel({required Parcel parcel}) async {
     throw failure;
   }
+
+  @override
+  Future<void> importShopLiteOrders({
+    required String userId,
+    required String ownerName,
+    required String ownerPhone,
+  }) async {}
 }

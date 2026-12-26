@@ -18,14 +18,26 @@ class ParcelProvider extends ChangeNotifier {
   List<Parcel> get parcels => _parcels;
   Object? get error => _error;
 
-  Future<void> loadParcels({required String userId}) async {
+  Future<void> loadParcels({
+    required String userId,
+    required String ownerName,
+    required String ownerPhone,
+    bool isAdmin = false,
+  }) async {
     _state = ParcelLoadState.loading;
     _error = null;
     notifyListeners();
 
     try {
+      if (!isAdmin) {
+        await _repository.importShopLiteOrders(
+          userId: userId,
+          ownerName: ownerName,
+          ownerPhone: ownerPhone,
+        );
+      }
       _parcels = List.unmodifiable(
-        await _repository.getParcels(userId: userId),
+        await _repository.getParcels(userId: userId, isAdmin: isAdmin),
       );
       _state = ParcelLoadState.data;
     } catch (error) {
@@ -34,5 +46,15 @@ class ParcelProvider extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  Future<void> addParcel(Parcel parcel) async {
+    await _repository.addParcel(parcel: parcel);
+    await loadParcels(
+      userId: parcel.userId,
+      ownerName: parcel.ownerName,
+      ownerPhone: parcel.ownerPhone,
+      isAdmin: true,
+    );
   }
 }

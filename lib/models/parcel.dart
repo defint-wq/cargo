@@ -7,12 +7,19 @@ class Parcel {
     required this.title,
     required this.store,
     required this.status,
-    required this.weightKg,
-    required this.priceMnt,
-    required this.eta,
+    this.weightKg,
+    this.priceMnt,
+    this.eta,
     required this.createdAt,
     required this.updatedAt,
     required List<ParcelTimelineEntry> timeline,
+    this.items = const [],
+    this.orderCustomerName = '',
+    this.orderPhone = '',
+    this.orderAddress = '',
+    this.ownerName = '',
+    this.ownerPhone = '',
+    this.orderId,
   }) : timeline = List.unmodifiable(timeline);
 
   final String trackingId;
@@ -20,17 +27,43 @@ class Parcel {
   final String title;
   final String store;
   final ParcelStatus status;
-  final double weightKg;
-  final int priceMnt;
-  final DateTime eta;
+  final double? weightKg;
+  final int? priceMnt;
+  final DateTime? eta;
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<ParcelTimelineEntry> timeline;
+  final List<ParcelItem> items;
+  final String orderCustomerName;
+  final String orderPhone;
+  final String orderAddress;
+  final String ownerName;
+  final String ownerPhone;
+  final String? orderId;
+}
+
+class ParcelItem {
+  const ParcelItem({
+    required this.productId,
+    required this.title,
+    required this.price,
+    required this.quantity,
+  });
+
+  final int productId;
+  final String title;
+  final double price;
+  final int quantity;
 }
 
 class ParcelTimelineEntry {
-  const ParcelTimelineEntry({required this.title, required this.time});
+  const ParcelTimelineEntry({
+    required this.title,
+    required this.time,
+    this.status,
+  });
 
   final String title;
   final DateTime time;
+  final ParcelStatus? status;
 }

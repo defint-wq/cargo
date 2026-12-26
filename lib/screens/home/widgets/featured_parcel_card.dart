@@ -84,7 +84,9 @@ class FeaturedParcelCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    formatHomeDate(parcel.eta),
+                    parcel.eta == null
+                        ? 'Тодорхойгүй'
+                        : formatHomeDate(parcel.eta!),
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
