@@ -4,6 +4,8 @@ import '../../../core/theme.dart';
 import '../../../models/parcel.dart';
 import 'home_date_format.dart';
 
+part 'recent_parcel_tile/empty_recent_parcels.dart';
+
 class RecentParcelTile extends StatelessWidget {
   const RecentParcelTile({
     required this.parcel,
@@ -97,28 +99,6 @@ class RecentParcelTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class EmptyRecentParcels extends StatelessWidget {
-  const EmptyRecentParcels({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: AppRadii.card,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Text(
-        'Одоогоор бүртгэлтэй ачаа алга.',
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: AppColors.muted),
       ),
     );
   }

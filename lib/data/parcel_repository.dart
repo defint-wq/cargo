@@ -1,5 +1,7 @@
 import '../models/parcel.dart';
 
+part 'parcel_repository/parcel_stream_repository.dart';
+
 abstract interface class ParcelRepository {
   Future<List<Parcel>> getParcels({
     required String userId,
@@ -22,18 +24,4 @@ abstract interface class ParcelRepository {
   });
 
   Future<void> advanceCargoStatus({required String documentId});
-}
-
-abstract interface class ParcelStreamRepository {
-  Stream<List<Parcel>> watchParcels({
-    required String userId,
-    bool isAdmin = false,
-  });
-
-  Stream<void> watchShopLiteOrders({
-    required String userId,
-    required String ownerName,
-    required String ownerPhone,
-    String ownerStudentId = '',
-  });
 }

@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../data/parcel_repository.dart';
 import '../models/parcel.dart';
 
-enum ParcelLoadState { initial, loading, data, error }
+part 'parcel_provider/parcel_load_state.dart';
 
 int _compareParcelsOldestFirst(Parcel first, Parcel second) {
   final byCreatedAt = first.createdAt.compareTo(second.createdAt);
@@ -158,13 +158,14 @@ class ParcelProvider extends ChangeNotifier {
     _activeAccountKey = null;
   }
 
-  Future<void> addParcel(Parcel parcel) async {
+  Future<void> addParcel(Parcel parcel, {bool isAdmin = false}) async {
     await _repository.addParcel(parcel: parcel);
     await loadParcels(
       userId: parcel.userId,
       ownerName: parcel.ownerName,
       ownerPhone: parcel.ownerPhone,
-      isAdmin: true,
+      ownerStudentId: parcel.ownerStudentId,
+      isAdmin: isAdmin,
     );
   }
 

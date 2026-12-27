@@ -1,25 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-class CargoAccount {
-  const CargoAccount({
-    required this.uid,
-    required this.email,
-    required this.name,
-    required this.phone,
-    required this.studentId,
-    required this.isAdmin,
-    required this.hasCargoProfile,
-  });
-
-  final String uid;
-  final String email;
-  final String name;
-  final String phone;
-  final String studentId;
-  final bool isAdmin;
-  final bool hasCargoProfile;
-}
+part 'firebase_auth_repository/cargo_account.dart';
 
 class FirebaseAuthRepository {
   FirebaseAuthRepository(this._auth, this._firestore);
@@ -101,11 +83,32 @@ class FirebaseAuthRepository {
       throw const FormatException('Оюутны ID оруулна уу.');
     }
 
-    await _firestore.collection('users').doc(uid).set({
-      'name': normalizedName,
-      'phone': normalizedPhone,
-      'studentId': normalizedStudentId,
-    }, SetOptions(merge: true));
+    final users = _firestore.collection('users');
+    final phones = _firestore.collection('phoneIndexes');
+    await _firestore.runTransaction((transaction) async {
+      final claim = await transaction.get(phones.doc(normalizedPhone));
+      if (claim.exists && claim.data()?['uid'] != uid) {
+        throw const FormatException('Энэ утас бүртгэгдсэн байна.');
+      }
+      final user = await transaction.get(users.doc(uid));
+      final oldPhone = _nonEmptyString(user.data()?['phone']);
+      DocumentSnapshot<Map<String, dynamic>>? oldClaim;
+      if (oldPhone != null && oldPhone != normalizedPhone) {
+        oldClaim = await transaction.get(phones.doc(oldPhone));
+      }
+
+      if (!claim.exists) {
+        transaction.set(phones.doc(normalizedPhone), {'uid': uid});
+      }
+      if (oldClaim != null && oldClaim.data()?['uid'] == uid) {
+        transaction.delete(oldClaim.reference);
+      }
+      transaction.set(users.doc(uid), {
+        'name': normalizedName,
+        'phone': normalizedPhone,
+        'studentId': normalizedStudentId,
+      }, SetOptions(merge: true));
+    });
   }
 
   Future<void> signOut() => _auth.signOut();

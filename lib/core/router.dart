@@ -35,7 +35,7 @@ GoRouter createAppRouter(AuthProvider auth) => GoRouter(
         location == '/auth-error') {
       return '/';
     }
-    if (location == '/add' && !auth.isAdmin) return '/';
+    if (location == '/add') return auth.isAdmin ? '/admin/cargo' : '/';
     if (location.startsWith('/admin') && !auth.isAdmin) return '/cargo';
     if (location == '/cargo' && auth.isAdmin) return '/admin/cargo';
     return null;

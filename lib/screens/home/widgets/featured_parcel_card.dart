@@ -4,6 +4,9 @@ import '../../../core/theme.dart';
 import '../../../models/parcel.dart';
 import 'home_date_format.dart';
 
+part 'featured_parcel_card/progress_steps.dart';
+part 'featured_parcel_card/progress_dot.dart';
+
 class FeaturedParcelCard extends StatelessWidget {
   const FeaturedParcelCard({
     required this.parcel,
@@ -14,7 +17,7 @@ class FeaturedParcelCard extends StatelessWidget {
   final Parcel parcel;
   final VoidCallback onTap;
 
-  static const _steps = ['Бүртгэл', 'Агуулах', 'Замд', 'УБ-д', 'Хүрсэн'];
+  static const _steps = ['Бүртгэл', 'Агуулах', 'Замд', 'УБ-д', 'Олгосон'];
 
   @override
   Widget build(BuildContext context) {
@@ -100,81 +103,6 @@ class FeaturedParcelCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ProgressSteps extends StatelessWidget {
-  const _ProgressSteps({required this.activeStep, required this.labels});
-
-  final int activeStep;
-  final List<String> labels;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var index = 0; index < labels.length; index++)
-          Expanded(
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    _ProgressDot(
-                      complete: index < activeStep,
-                      active: index == activeStep - 1,
-                    ),
-                    if (index < labels.length - 1)
-                      Expanded(
-                        child: Container(
-                          height: 2,
-                          color: index < activeStep - 1
-                              ? const Color(0xFF60A5FA)
-                              : Colors.white24,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  labels[index],
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: index < activeStep ? Colors.white : Colors.white54,
-                    fontSize: 9,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _ProgressDot extends StatelessWidget {
-  const _ProgressDot({required this.complete, required this.active});
-
-  final bool complete;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 13,
-      height: 13,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: complete ? const Color(0xFF60A5FA) : Colors.transparent,
-        border: Border.all(
-          color: active ? const Color(0xFF93C5FD) : Colors.white38,
-          width: active ? 2 : 1.5,
-        ),
-      ),
-      child: complete
-          ? const Icon(Icons.check_rounded, size: 9, color: Colors.white)
-          : null,
     );
   }
 }

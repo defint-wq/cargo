@@ -9,6 +9,8 @@ import 'data/parcel_repository.dart';
 import 'providers/auth_provider.dart';
 import 'providers/parcel_provider.dart';
 
+part 'app/clothy_cargo_app_state.dart';
+
 class ClothyCargoApp extends StatefulWidget {
   const ClothyCargoApp({
     required this.authRepository,
@@ -21,39 +23,4 @@ class ClothyCargoApp extends StatefulWidget {
 
   @override
   State<ClothyCargoApp> createState() => _ClothyCargoAppState();
-}
-
-class _ClothyCargoAppState extends State<ClothyCargoApp> {
-  GoRouter? _router;
-
-  @override
-  void dispose() {
-    _router?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider(widget.authRepository),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => ParcelProvider(widget.parcelRepository),
-        ),
-      ],
-      child: Builder(
-        builder: (context) {
-          final auth = context.read<AuthProvider>();
-          _router ??= createAppRouter(auth);
-          return MaterialApp.router(
-            title: 'Clothy Cargo',
-            theme: AppTheme.lightTheme,
-            routerConfig: _router,
-          );
-        },
-      ),
-    );
-  }
 }

@@ -6,15 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
-  test(
-    'shipping fee uses the larger of the minimum, weight, and volume fees',
-    () {
-      expect(calculateShippingFee(weightKg: 0.5, volumeM3: 0), 3000);
-      expect(calculateShippingFee(weightKg: 2, volumeM3: 0), 10000);
-      expect(calculateShippingFee(weightKg: 0.5, volumeM3: 0.1), 35000);
-      expect(calculateShippingFee(weightKg: 10, volumeM3: 0.2), 70000);
-    },
-  );
+  test('shipping fee uses student tariff with a 3000 minimum', () {
+    expect(calculateShippingFee(weightKg: 0.5), 3000);
+    expect(
+      calculateShippingFee(weightKg: 2, studentId: 'B230000'),
+      5000,
+    ); // код 7-оор төгсвөл 3200₮/кг
+    expect(calculateShippingFee(weightKg: 2, studentId: 'B230007'), 6400);
+    expect(calculateShippingFee(weightKg: 10, studentId: 'B230007'), 32000);
+  });
 
   testWidgets('registration validates and uppercases tracking codes', (
     tester,
@@ -48,7 +48,7 @@ void main() {
     expect(find.text('Барааны тайлбараа оруулна уу.'), findsOneWidget);
 
     final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'abc-123-xy');
+    await tester.enterText(fields.at(0), 'abc123xy');
     await tester.enterText(fields.at(1), 'Ном');
     tester.testTextInput.hide();
     await tester.pumpAndSettle();
@@ -58,7 +58,7 @@ void main() {
 
     expect(
       tester.widget<TextFormField>(fields.at(0)).controller!.text,
-      'ABC-123-XY',
+      'ABC123XY',
     );
     expect(
       tester.widget<TextFormField>(fields.at(0)).validator!(

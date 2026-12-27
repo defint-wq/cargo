@@ -1,5 +1,8 @@
 import 'parcel_status.dart';
 
+part 'parcel/parcel_item.dart';
+part 'parcel/parcel_timeline_entry.dart';
+
 class Parcel {
   Parcel({
     required this.trackingId,
@@ -48,30 +51,4 @@ class Parcel {
   final String ownerPhone;
   final String ownerStudentId;
   final String? orderId;
-}
-
-class ParcelItem {
-  const ParcelItem({
-    required this.productId,
-    required this.title,
-    required this.price,
-    required this.quantity,
-  });
-
-  final int productId;
-  final String title;
-  final double price;
-  final int quantity;
-}
-
-class ParcelTimelineEntry {
-  const ParcelTimelineEntry({
-    required this.title,
-    required this.time,
-    this.status,
-  });
-
-  final String title;
-  final DateTime time;
-  final ParcelStatus? status;
 }

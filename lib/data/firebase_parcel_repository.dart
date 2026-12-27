@@ -46,6 +46,35 @@ class FirebaseParcelRepository
   CollectionReference<Map<String, dynamic>> get _cargos =>
       _firestore.collection('cargos');
 
+  /// Тарифын эх сурвалж нь users/{uid}.studentId. Үнэ бодогдохоос өмнөх
+  /// (эсвэл ID-гүй) ачаанд хуулж хадгална.
+  Future<Map<String, dynamic>> _withStudentId(
+    QueryDocumentSnapshot<Map<String, dynamic>> cargo,
+  ) async {
+    final data = cargo.data();
+    final current = data['ownerStudentId'];
+    final ownerUid = data['ownerUid'];
+    final canWeigh =
+        data['status'] != ParcelStatus.transit.name &&
+        data['status'] != ParcelStatus.arrived.name &&
+        data['status'] != ParcelStatus.delivered.name;
+    if (!canWeigh && current is String && current.trim().isNotEmpty) {
+      return data;
+    }
+    if (ownerUid is! String || ownerUid.isEmpty) return data;
+    try {
+      final user = await _firestore.collection('users').doc(ownerUid).get();
+      final studentId = user.data()?['studentId'];
+      if (studentId is! String || studentId.trim().isEmpty) return data;
+      if (current != studentId.trim()) {
+        await cargo.reference.update({'ownerStudentId': studentId.trim()});
+      }
+      return {...data, 'ownerStudentId': studentId.trim()};
+    } on FirebaseException {
+      return data;
+    }
+  }
+
   @override
   Stream<List<Parcel>> watchParcels({
     required String userId,
@@ -54,11 +83,14 @@ class FirebaseParcelRepository
     final query = isAdmin
         ? _cargos
         : _cargos.where('ownerUid', isEqualTo: userId);
-    return query.snapshots().map((snapshot) {
+    return query.snapshots().asyncMap((snapshot) async {
       final parcels = <Parcel>[];
       for (final document in snapshot.docs) {
         try {
-          parcels.add(_mapper.fromCargoDocument(document.id, document.data()));
+          final data = isAdmin
+              ? await _withStudentId(document)
+              : document.data();
+          parcels.add(_mapper.fromCargoDocument(document.id, data));
         } on FormatException {
           continue;
         }
@@ -150,6 +182,9 @@ class FirebaseParcelRepository
       }
     }
 
+    // Offline cache дутуу байж болох тул ачаа устгахгүй.
+    if (orders.metadata.isFromCache) return;
+
     final importedCargos = await _cargos
         .where('ownerUid', isEqualTo: userId)
         .get();
@@ -184,9 +219,12 @@ class FirebaseParcelRepository
     final snapshot = isAdmin
         ? await _cargos.get()
         : await _cargos.where('ownerUid', isEqualTo: userId).get();
-    final parcels = [
+    final parcels = <Parcel>[
       for (final document in snapshot.docs)
-        _mapper.fromCargoDocument(document.id, document.data()),
+        _mapper.fromCargoDocument(
+          document.id,
+          isAdmin ? await _withStudentId(document) : document.data(),
+        ),
     ]..sort(_compareOldestFirst);
     return List.unmodifiable(parcels);
   }
@@ -197,23 +235,38 @@ class FirebaseParcelRepository
     required double weightKg,
     required int basePriceMnt,
   }) async {
-    if (!weightKg.isFinite || weightKg <= 0) {
-      throw StateError('Жин 0-ээс их байх ёстой.');
+    if (!isValidCargoWeight(weightKg)) {
+      throw StateError('Жин 0-ээс их, 1000 кг хүртэл байна.');
     }
     if (basePriceMnt < 0) {
       throw StateError('Үндсэн үнэ буруу байна.');
     }
-    final shippingFeeMnt = calculateCargoShippingFee(weightKg: weightKg);
-    final totalPriceMnt = calculateCargoTotalPrice(
-      basePriceMnt: basePriceMnt,
-      weightKg: weightKg,
-    );
     final reference = _cargos.doc(documentId);
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(reference);
       if (!snapshot.exists) throw StateError('Ачаа олдсонгүй.');
+      if (snapshot.data()?['status'] != ParcelStatus.warehouse.name) {
+        throw StateError('Жинг зөвхөн «Агуулахад ирсэн» төлөвт бүртгэнэ.');
+      }
+      final ownerUid = snapshot.data()?['ownerUid'];
+      var storedId = snapshot.data()?['ownerStudentId'];
+      if (ownerUid is String && ownerUid.isNotEmpty) {
+        final user = await transaction.get(
+          _firestore.collection('users').doc(ownerUid),
+        );
+        storedId = user.data()?['studentId'] ?? storedId;
+      }
+      if (storedId is! String || storedId.trim().isEmpty) {
+        throw StateError('Эзний профайлд оюутны ID алга байна.');
+      }
+      final shippingFeeMnt = calculateCargoShippingFee(
+        weightKg: weightKg,
+        studentId: storedId,
+      );
+      final totalPriceMnt = basePriceMnt + shippingFeeMnt;
       transaction.update(reference, {
         'weightKg': weightKg,
+        'ownerStudentId': storedId.trim(),
         'basePriceMnt': basePriceMnt,
         'shippingFeeMnt': shippingFeeMnt,
         'totalPriceMnt': totalPriceMnt,
@@ -231,22 +284,19 @@ class FirebaseParcelRepository
       if (!snapshot.exists) throw StateError('Ачаа олдсонгүй.');
       final data = snapshot.data();
       final statusName = data?['status'];
-      final current = statusName is String
-          ? ParcelStatus.values
-                .where((status) => status.name == statusName)
-                .firstOrNull
-          : null;
-      if (current == null) throw StateError('Ачааны статус буруу байна.');
+      final current = ParcelStatus.values.firstWhere(
+        (status) => status.name == statusName,
+        orElse: () => ParcelStatus.registered,
+      );
       if (current == ParcelStatus.delivered) {
-        throw StateError('Ачаа аль хэдийн хүргэгдсэн.');
+        throw StateError('Ачааг аль хэдийн олгосон.');
       }
       final next = ParcelStatus.values[current.step];
       if (next == ParcelStatus.transit) {
         final weight = data?['weightKg'];
         final total = data?['totalPriceMnt'] ?? data?['priceMnt'];
         if (weight is! num ||
-            !weight.toDouble().isFinite ||
-            weight.toDouble() <= 0 ||
+            !isValidCargoWeight(weight.toDouble()) ||
             total is! num ||
             total.toInt() <= 0) {
           throw StateError('Эхлээд жинг оруулна уу');
@@ -258,7 +308,7 @@ class FirebaseParcelRepository
         'history': FieldValue.arrayUnion([
           {
             'title': '${current.label} -> ${next.label}',
-            'time': FieldValue.serverTimestamp(),
+            'time': Timestamp.now(),
             'status': next.name,
             'previousStatus': current.name,
             'newStatus': next.name,
@@ -272,7 +322,7 @@ class FirebaseParcelRepository
             'newStatus': next.name,
             'previousStatusLabel': current.label,
             'newStatusLabel': next.label,
-            'changedAt': FieldValue.serverTimestamp(),
+            'changedAt': Timestamp.now(),
           },
         ]),
       });
@@ -283,10 +333,28 @@ class FirebaseParcelRepository
   Future<void> addParcel({required Parcel parcel}) async {
     final documentId = parcel.orderId ?? parcel.trackingId;
     final reference = _cargos.doc(documentId);
+    const duplicate = 'Энэ трак код бүртгэгдсэн байна.';
+    try {
+      final sameCode = await _cargos
+          .where('trackingCode', isEqualTo: parcel.trackingId)
+          .limit(1)
+          .get();
+      if (sameCode.docs.isNotEmpty) throw StateError(duplicate);
+    } on FirebaseException catch (error) {
+      // Бусдын ачааг унших эрхгүй бол доорх document ID шалгалт үлдэнэ.
+      if (error.code != 'permission-denied') rethrow;
+    }
+    try {
+      // Rules: байхгүй document-ийг уншиж болно, бусдынхыг болохгүй.
+      await reference.get();
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') throw StateError(duplicate);
+      rethrow;
+    }
     await _firestore.runTransaction((transaction) async {
       final existing = await transaction.get(reference);
       if (existing.exists) {
-        throw StateError('Cargo $documentId already exists');
+        throw StateError(duplicate);
       }
 
       transaction.set(reference, {
@@ -294,8 +362,8 @@ class FirebaseParcelRepository
         'ownerName': parcel.ownerName,
         'ownerPhone': parcel.ownerPhone,
         'ownerStudentId': parcel.ownerStudentId,
-        'sourceOrderId': documentId,
-        'orderId': documentId,
+        if (parcel.orderId != null) 'sourceOrderId': parcel.orderId,
+        if (parcel.orderId != null) 'orderId': parcel.orderId,
         'trackingCode': parcel.trackingId,
         'title': parcel.title,
         'store': parcel.store,
