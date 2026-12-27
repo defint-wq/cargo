@@ -7,6 +7,7 @@ import '../../models/parcel.dart';
 import '../../models/parcel_status.dart';
 import '../../providers/parcel_provider.dart';
 import '../../widgets/parcel_detail_sheet.dart';
+import '../../widgets/pull_to_refresh.dart';
 
 part 'parcels_screen/parcel_filter.dart';
 part 'parcels_screen/parcels_screen_state.dart';

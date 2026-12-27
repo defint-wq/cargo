@@ -123,11 +123,13 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
                   );
                 }
                 if (provider.state == ParcelLoadState.error) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'Ачааны мэдээлэл ачаалж чадсангүй: ${provider.error}',
+                  return PullToRefresh(
+                    child: PullToRefresh.fill(
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'Ачааны мэдээлэл ачаалж чадсангүй: ${provider.error}',
+                        ),
                       ),
                     ),
                   );
@@ -141,36 +143,44 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
                 }).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
                 if (parcels.isEmpty) {
-                  return _EmptyParcels(searching: query.isNotEmpty);
+                  return PullToRefresh(
+                    child: PullToRefresh.fill(
+                      _EmptyParcels(searching: query.isNotEmpty),
+                    ),
+                  );
                 }
 
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 112),
-                  itemCount: parcels.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 10),
-                  itemBuilder: (context, index) => _ParcelListTile(
-                    parcel: parcels[index],
-                    onTap: () => showParcelDetails(
-                      context,
-                      parcels[index],
-                      isAdmin: widget.isAdmin,
-                      onSavePricing: widget.isAdmin
-                          ? (documentId, weightKg, basePriceMnt) =>
-                                context.read<ParcelProvider>().saveCargoPricing(
-                                  documentId: documentId,
-                                  weightKg: weightKg,
-                                  basePriceMnt: basePriceMnt,
-                                )
-                          : null,
-                      onAdvanceStatus: widget.isAdmin
-                          ? (documentId) => context
-                                .read<ParcelProvider>()
-                                .advanceCargoStatus(documentId: documentId)
-                          : null,
+                return PullToRefresh(
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 112),
+                    itemCount: parcels.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 10),
+                    itemBuilder: (context, index) => _ParcelListTile(
+                      parcel: parcels[index],
+                      onTap: () => showParcelDetails(
+                        context,
+                        parcels[index],
+                        isAdmin: widget.isAdmin,
+                        onSavePricing: widget.isAdmin
+                            ? (documentId, weightKg, basePriceMnt) => context
+                                  .read<ParcelProvider>()
+                                  .saveCargoPricing(
+                                    documentId: documentId,
+                                    weightKg: weightKg,
+                                    basePriceMnt: basePriceMnt,
+                                  )
+                            : null,
+                        onAdvanceStatus: widget.isAdmin
+                            ? (documentId) => context
+                                  .read<ParcelProvider>()
+                                  .advanceCargoStatus(documentId: documentId)
+                            : null,
+                      ),
+                      onCopy: () =>
+                          _copyTrackingId(context, parcels[index].trackingId),
                     ),
-                    onCopy: () =>
-                        _copyTrackingId(context, parcels[index].trackingId),
                   ),
                 );
               },

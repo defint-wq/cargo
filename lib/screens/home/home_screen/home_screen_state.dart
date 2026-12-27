@@ -49,10 +49,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (provider.state == ParcelLoadState.error) {
       return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Ачааны мэдээлэл ачаалж чадсангүй: ${provider.error}'),
+        body: PullToRefresh(
+          child: PullToRefresh.fill(
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Ачааны мэдээлэл ачаалж чадсангүй: ${provider.error}',
+              ),
+            ),
           ),
         ),
       );
@@ -67,95 +71,98 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
-              sliver: SliverList.list(
-                children: [
-                  HomeHeader(onNotificationTap: () {}),
-                  const SizedBox(height: 24),
-                  const HomeSectionHeading(
-                    title: 'Ачаагаа хянах',
-                    subtitle: 'Трак кодоо оруулаад хүргэлтээ шалгаарай',
-                  ),
-                  const SizedBox(height: 14),
-                  HomeTrackingSearch(
-                    controller: _trackingController,
-                    onSearch: () => _openParcels(
-                      trackingId: _trackingController.text.trim(),
+        child: PullToRefresh(
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
+                sliver: SliverList.list(
+                  children: [
+                    HomeHeader(onNotificationTap: () {}),
+                    const SizedBox(height: 24),
+                    const HomeSectionHeading(
+                      title: 'Ачаагаа хянах',
+                      subtitle: 'Трак кодоо оруулаад хүргэлтээ шалгаарай',
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      for (final group in ParcelStatusGroup.values)
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              right: group == ParcelStatusGroup.arrived
-                                  ? 0
-                                  : 10,
-                            ),
-                            child: HomeStatusCounter(
-                              group: group,
-                              count: parcels
-                                  .where(
-                                    (parcel) => group.includes(parcel.status),
-                                  )
-                                  .length,
-                              onTap: () => _openParcels(group: group),
+                    const SizedBox(height: 14),
+                    HomeTrackingSearch(
+                      controller: _trackingController,
+                      onSearch: () => _openParcels(
+                        trackingId: _trackingController.text.trim(),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        for (final group in ParcelStatusGroup.values)
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: group == ParcelStatusGroup.arrived
+                                    ? 0
+                                    : 10,
+                              ),
+                              child: HomeStatusCounter(
+                                group: group,
+                                count: parcels
+                                    .where(
+                                      (parcel) => group.includes(parcel.status),
+                                    )
+                                    .length,
+                                onTap: () => _openParcels(group: group),
+                              ),
                             ),
                           ),
+                      ],
+                    ),
+                    if (featuredParcel != null) ...[
+                      const SizedBox(height: 26),
+                      const HomeSectionHeading(
+                        title: 'Онцлох ачаа',
+                        trailing: 'Шинэчлэгдсэн',
+                      ),
+                      const SizedBox(height: 12),
+                      FeaturedParcelCard(
+                        parcel: featuredParcel,
+                        onTap: () => showParcelDetails(
+                          context,
+                          featuredParcel,
+                          isAdmin: isAdmin,
+                          onSavePricing: isAdmin ? _savePricing : null,
+                          onAdvanceStatus: isAdmin ? _advanceStatus : null,
                         ),
+                      ),
                     ],
-                  ),
-                  if (featuredParcel != null) ...[
                     const SizedBox(height: 26),
-                    const HomeSectionHeading(
-                      title: 'Онцлох ачаа',
-                      trailing: 'Шинэчлэгдсэн',
+                    HomeSectionHeading(
+                      title: 'Ачаанууд',
+                      trailing: 'Бүгдийг харах',
+                      onTrailingTap: () => _openParcels(),
                     ),
                     const SizedBox(height: 12),
-                    FeaturedParcelCard(
-                      parcel: featuredParcel,
-                      onTap: () => showParcelDetails(
-                        context,
-                        featuredParcel,
-                        isAdmin: isAdmin,
-                        onSavePricing: isAdmin ? _savePricing : null,
-                        onAdvanceStatus: isAdmin ? _advanceStatus : null,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 26),
-                  HomeSectionHeading(
-                    title: 'Ачаанууд',
-                    trailing: 'Бүгдийг харах',
-                    onTrailingTap: () => _openParcels(),
-                  ),
-                  const SizedBox(height: 12),
-                  if (recentParcels.isEmpty)
-                    const EmptyRecentParcels()
-                  else
-                    for (final parcel in recentParcels)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: RecentParcelTile(
-                          parcel: parcel,
-                          onTap: () => showParcelDetails(
-                            context,
-                            parcel,
-                            isAdmin: isAdmin,
-                            onSavePricing: isAdmin ? _savePricing : null,
-                            onAdvanceStatus: isAdmin ? _advanceStatus : null,
+                    if (recentParcels.isEmpty)
+                      const EmptyRecentParcels()
+                    else
+                      for (final parcel in recentParcels)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: RecentParcelTile(
+                            parcel: parcel,
+                            onTap: () => showParcelDetails(
+                              context,
+                              parcel,
+                              isAdmin: isAdmin,
+                              onSavePricing: isAdmin ? _savePricing : null,
+                              onAdvanceStatus: isAdmin ? _advanceStatus : null,
+                            ),
                           ),
                         ),
-                      ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

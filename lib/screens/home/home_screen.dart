@@ -11,6 +11,7 @@ import 'widgets/featured_parcel_card.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_status_counter.dart';
 import 'widgets/recent_parcel_tile.dart';
+import '../../widgets/pull_to_refresh.dart';
 
 part 'home_screen/home_screen_state.dart';
 

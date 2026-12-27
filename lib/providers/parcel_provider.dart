@@ -21,8 +21,9 @@ class ParcelProvider extends ChangeNotifier {
 
   final ParcelRepository _repository;
   StreamSubscription<List<Parcel>>? _parcelSubscription;
-  StreamSubscription<void>? _shopLiteSubscription;
   String? _activeAccountKey;
+  String? _userId;
+  bool _isAdmin = false;
   int _listenerGeneration = 0;
 
   ParcelLoadState _state = ParcelLoadState.initial;
@@ -40,25 +41,20 @@ class ParcelProvider extends ChangeNotifier {
     String ownerStudentId = '',
     bool isAdmin = false,
   }) async {
+    _userId = userId;
+    _isAdmin = isAdmin;
     _state = ParcelLoadState.loading;
     _error = null;
     notifyListeners();
 
     try {
       if (isAdmin) {
-        // Импорт амжилтгүй болсон ч бүртгэлтэй ачааг харуулна.
+        // Шилжүүлэлт амжилтгүй болсон ч захиалгуудыг харуулна.
         try {
-          await _repository.importAllShopLiteOrders();
+          await _repository.migrateLegacyCargos();
         } on FirebaseException catch (error) {
-          debugPrint('[admin import] алдаа: ${error.code} ${error.message}');
+          debugPrint('[migrate] алдаа: ${error.code} ${error.message}');
         }
-      } else {
-        await _repository.importShopLiteOrders(
-          userId: userId,
-          ownerName: ownerName,
-          ownerPhone: ownerPhone,
-          ownerStudentId: ownerStudentId,
-        );
       }
       final loaded = await _repository.getParcels(
         userId: userId,
@@ -92,6 +88,29 @@ class ParcelProvider extends ChangeNotifier {
       }
     }
 
+    notifyListeners();
+  }
+
+  /// Доош татаж шинэчлэх. Дэлгэцийг loading төлөвт оруулахгүй.
+  Future<void> refresh() async {
+    final userId = _userId;
+    if (userId == null) return;
+    final loaded = await _repository.getParcels(
+      userId: userId,
+      isAdmin: _isAdmin,
+    );
+    if (userId != _userId) return;
+    final sorted = [...loaded]..sort(_compareParcelsOldestFirst);
+    _parcels = List.unmodifiable(sorted);
+    _state = ParcelLoadState.data;
+    _error = null;
+    // Алдаанаас болж зогссон listener-ийг дахин эхлүүлнэ.
+    startListening(
+      userId: userId,
+      ownerName: '',
+      ownerPhone: '',
+      isAdmin: _isAdmin,
+    );
     notifyListeners();
   }
 
@@ -132,47 +151,13 @@ class ParcelProvider extends ChangeNotifier {
               notifyListeners();
             },
           );
-
-      if (isAdmin) {
-        _shopLiteSubscription = streamRepository.watchAllShopLiteOrders().listen(
-          (_) {},
-          onError: (Object error) {
-            debugPrint('[admin import] listener алдаа: $error');
-          },
-        );
-      } else {
-        _shopLiteSubscription = streamRepository
-            .watchShopLiteOrders(
-              userId: userId,
-              ownerName: ownerName,
-              ownerPhone: ownerPhone,
-              ownerStudentId: ownerStudentId,
-            )
-            .listen(
-              (_) {},
-              onError: (Object error) {
-                if (generation != _listenerGeneration) return;
-                debugPrint('[import] listener алдаа: $error');
-                if (error is FirebaseException &&
-                    error.code == 'permission-denied') {
-                  _error = null;
-                } else if (error is FirebaseException &&
-                    error.code == 'unknown') {
-                  _error = null;
-                }
-                notifyListeners();
-              },
-            );
-      }
     }
   }
 
   void stopListening() {
     ++_listenerGeneration;
     _parcelSubscription?.cancel();
-    _shopLiteSubscription?.cancel();
     _parcelSubscription = null;
-    _shopLiteSubscription = null;
     _activeAccountKey = null;
   }
 

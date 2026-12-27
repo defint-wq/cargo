@@ -96,18 +96,7 @@ class FakeParcelRepository implements ParcelRepository, ParcelStreamRepository {
   }
 
   @override
-  Future<void> importShopLiteOrders({
-    required String userId,
-    required String ownerName,
-    required String ownerPhone,
-    String ownerStudentId = '',
-  }) async {}
-
-  @override
-  Future<void> importAllShopLiteOrders() async {}
-
-  @override
-  Stream<void> watchAllShopLiteOrders() => const Stream<void>.empty();
+  Future<void> migrateLegacyCargos() async {}
 
   @override
   Future<void> saveCargoPricing({
@@ -131,15 +120,5 @@ class FakeParcelRepository implements ParcelRepository, ParcelStreamRepository {
             : _parcels.where((parcel) => parcel.userId == userId),
       ),
     );
-  }
-
-  @override
-  Stream<void> watchShopLiteOrders({
-    required String userId,
-    required String ownerName,
-    required String ownerPhone,
-    String ownerStudentId = '',
-  }) {
-    return const Stream<void>.empty();
   }
 }

@@ -10,16 +10,6 @@ abstract interface class ParcelRepository {
 
   Future<void> addParcel({required Parcel parcel});
 
-  Future<void> importShopLiteOrders({
-    required String userId,
-    required String ownerName,
-    required String ownerPhone,
-    String ownerStudentId = '',
-  });
-
-  /// Админ: бүх хэрэглэгчийн захиалгаас дутуу ачааг үүсгэнэ.
-  Future<void> importAllShopLiteOrders();
-
   Future<void> saveCargoPricing({
     required String documentId,
     required double weightKg,
@@ -27,4 +17,7 @@ abstract interface class ParcelRepository {
   });
 
   Future<void> advanceCargoStatus({required String documentId});
+
+  /// Админ: хуучин cargos-ын мэдээллийг захиалга руу шилжүүлнэ.
+  Future<void> migrateLegacyCargos();
 }

@@ -16,119 +16,57 @@ class ShopLiteOrderMapper {
     return normalized.substring(0, end);
   }
 
-  Parcel mapOrder({
+  /// users/{uid}/orders/{orderId} document-ийг Parcel болгоно.
+  /// Ачааны талбарууд захиалгын `cargo` map дотор байна.
+  Parcel fromOrderDocument({
+    required String path,
     required String orderId,
     required String ownerUid,
-    required String ownerName,
-    required String ownerPhone,
-    required String ownerStudentId,
-    required Map<String, dynamic> orderData,
-    required DateTime importedAt,
+    required Map<String, dynamic> order,
+    required Map<String, dynamic> profile,
   }) {
-    final createdAt = _readDate(orderData['createdAt'], 'createdAt');
-    final updatedAt =
-        _optionalDate(orderData['updatedAt']) ??
-        _optionalDate(orderData['modifiedAt']) ??
-        createdAt;
-    final rawItems = orderData['items'];
-    if (rawItems is! List || rawItems.isEmpty) {
-      throw const FormatException(
-        'ShopLite order items must be a non-empty list',
-      );
+    final cargo = order['cargo'] is Map
+        ? Map<String, dynamic>.from(order['cargo'] as Map)
+        : <String, dynamic>{};
+    final items = order['items'] is List ? order['items'] as List : const [];
+    final titles = [
+      for (final item in items)
+        if (item is Map && item['title'] is String) item['title'] as String,
+    ].join(', ');
+    final history = <Object?>[
+      if (cargo['history'] is List) ...cargo['history'] as List,
+    ];
+    final hasFirstEntry = history.any(
+      (entry) =>
+          entry is Map && entry['status'] == ParcelStatus.registered.name,
+    );
+    if (!hasFirstEntry && order['createdAt'] != null) {
+      history.insert(0, {
+        'title': 'Захиалга бүртгэгдлээ',
+        'time': order['createdAt'],
+        'status': ParcelStatus.registered.name,
+      });
     }
 
-    final items = <ParcelItem>[];
-    for (final rawItem in rawItems) {
-      if (rawItem is! Map) {
-        throw const FormatException('ShopLite order item must be a map');
-      }
-      final item = Map<String, dynamic>.from(rawItem);
-      items.add(
-        ParcelItem(
-          productId: _readInt(item['productId'], 'items.productId'),
-          title: _readString(item['title'], 'items.title'),
-          price: _readDouble(item['price'], 'items.price'),
-          quantity: _readInt(item['quantity'], 'items.quantity'),
-        ),
-      );
-    }
-
-    final orderCustomerName = _readString(
-      orderData['customerName'],
-      'customerName',
-    );
-    final orderPhone = _readString(orderData['phone'], 'phone');
-    final orderAddress = _readString(orderData['address'], 'address');
-    final delivery = _readString(orderData['delivery'], 'delivery');
-    final basePriceMnt = _basePriceMnt(orderData);
-
-    return Parcel(
-      trackingId: trackingCodeFor(orderId),
-      userId: ownerUid,
-      orderId: orderId,
-      title: items.map((item) => item.title).join(', '),
-      store: delivery,
-      status: ParcelStatus.registered,
-      createdAt: createdAt,
-      updatedAt: updatedAt,
-      timeline: [
-        ParcelTimelineEntry(
-          title: 'ShopLite захиалгыг ачаанд бүртгэлээ',
-          time: importedAt,
-          status: ParcelStatus.registered,
-        ),
-      ],
-      items: items,
-      basePriceMnt: basePriceMnt,
-      shippingFeeMnt: 0,
-      totalPriceMnt: basePriceMnt,
-      orderCustomerName: orderCustomerName,
-      orderPhone: orderPhone,
-      orderAddress: orderAddress,
-      ownerName: ownerName,
-      ownerPhone: ownerPhone,
-      ownerStudentId: ownerStudentId,
-    );
-  }
-
-  Map<String, dynamic> toCargoDocument({
-    required Parcel parcel,
-    required Map<String, dynamic> orderData,
-    required DateTime importedAt,
-  }) {
-    return {
-      'ownerUid': parcel.userId,
-      'ownerName': parcel.ownerName,
-      'ownerPhone': parcel.ownerPhone,
-      'ownerStudentId': parcel.ownerStudentId,
-      'sourceOrderId': parcel.orderId,
-      'orderId': parcel.orderId,
-      'trackingCode': parcel.trackingId,
-      'title': parcel.title,
-      'store': parcel.store,
-      'orderCustomerName': parcel.orderCustomerName,
-      'orderPhone': parcel.orderPhone,
-      'orderAddress': parcel.orderAddress,
-      'orderStatus': orderData['status'],
-      'itemCount': orderData['itemCount'],
-      'basePriceMnt': parcel.basePriceMnt ?? 0,
-      'shippingFeeMnt': parcel.shippingFeeMnt ?? 0,
-      'totalPriceMnt': parcel.totalPriceMnt ?? parcel.basePriceMnt ?? 0,
-      'items': [
-        for (final rawItem in orderData['items'] as List)
-          Map<String, dynamic>.from(rawItem as Map),
-      ],
-      'status': ParcelStatus.registered.name,
-      'createdAt': Timestamp.fromDate(parcel.createdAt),
-      'updatedAt': Timestamp.fromDate(parcel.updatedAt),
-      'history': [
-        {
-          'title': 'ShopLite захиалгыг ачаанд бүртгэлээ',
-          'time': Timestamp.fromDate(importedAt),
-          'status': ParcelStatus.registered.name,
-        },
-      ],
-    };
+    return fromCargoDocument(orderId, {
+      ...cargo,
+      'history': history,
+      'orderId': path,
+      'trackingCode':
+          _optionalString(order['trackingCode']) ?? trackingCodeFor(orderId),
+      'title': titles.isNotEmpty ? titles : order['title'],
+      'store': order['delivery'],
+      'items': items,
+      'createdAt': order['createdAt'],
+      'updatedAt': cargo['updatedAt'] ?? order['updatedAt'],
+      'customerName': order['customerName'],
+      'phone': order['phone'],
+      'address': order['address'],
+      'ownerUid': ownerUid,
+      'ownerName': profile['name'],
+      'ownerPhone': profile['phone'],
+      'ownerStudentId': profile['studentId'],
+    });
   }
 
   Parcel fromCargoDocument(String documentId, Map<String, dynamic> data) {
@@ -166,36 +104,6 @@ class ShopLiteOrderMapper {
             status: statusName is String ? _parcelStatus(statusName) : null,
           ),
         );
-      }
-
-      final statusHistory = data['statusHistory'];
-      if (statusHistory is List) {
-        for (final rawEntry in statusHistory) {
-          if (rawEntry is! Map) continue;
-          final entry = Map<String, dynamic>.from(rawEntry);
-          final time = _optionalDate(entry['changedAt']);
-          if (time == null) continue;
-          final previousLabel =
-              _optionalString(entry['previousStatusLabel']) ??
-              _optionalString(entry['previousStatus']) ??
-              '';
-          final newLabel =
-              _optionalString(entry['newStatusLabel']) ??
-              _optionalString(entry['newStatus']) ??
-              '';
-          if (newLabel.isEmpty) continue;
-          timeline.add(
-            ParcelTimelineEntry(
-              title: previousLabel.isEmpty
-                  ? newLabel
-                  : '$previousLabel -> $newLabel',
-              time: time,
-              status: _optionalString(entry['newStatus']) is String
-                  ? _parcelStatus(entry['newStatus'] as String)
-                  : null,
-            ),
-          );
-        }
       }
     }
 
@@ -254,21 +162,6 @@ class ShopLiteOrderMapper {
       ownerStudentId: _optionalString(data['ownerStudentId']) ?? '',
     );
   }
-}
-
-int _basePriceMnt(Map<String, dynamic> orderData) {
-  return _optionalInt(orderData['basePriceMnt'], 'basePriceMnt') ?? 0;
-}
-
-DateTime _readDate(Object? value, String field) => switch (value) {
-  Timestamp timestamp => timestamp.toDate(),
-  DateTime date => date,
-  _ => throw FormatException('$field must be a Firestore timestamp'),
-};
-
-String _readString(Object? value, String field) {
-  if (value is String) return value;
-  throw FormatException('$field must be a string');
 }
 
 int _readInt(Object? value, String field) {

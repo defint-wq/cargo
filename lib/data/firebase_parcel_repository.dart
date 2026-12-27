@@ -37,6 +37,7 @@ bool _isCanceledOrder(Object? status) {
       normalized == 'цуцлэгдсэн';
 }
 
+/// Захиалга, ачааны мэдээлэл бүгд users/{uid}/orders дотор байна.
 class FirebaseParcelRepository
     implements ParcelRepository, ParcelStreamRepository {
   FirebaseParcelRepository(this._firestore);
@@ -44,269 +45,56 @@ class FirebaseParcelRepository
   final FirebaseFirestore _firestore;
   final ShopLiteOrderMapper _mapper = const ShopLiteOrderMapper();
 
-  CollectionReference<Map<String, dynamic>> get _cargos =>
-      _firestore.collection('cargos');
+  CollectionReference<Map<String, dynamic>> _orders(String uid) =>
+      _firestore.collection('users').doc(uid).collection('orders');
 
-  /// Тарифын эх сурвалж нь users/{uid}.studentId. Үнэ бодогдохоос өмнөх
-  /// (эсвэл ID-гүй) ачаанд хуулж хадгална.
-  Future<Map<String, dynamic>> _withStudentId(
-    QueryDocumentSnapshot<Map<String, dynamic>> cargo,
+  Query<Map<String, dynamic>> _query(String userId, bool isAdmin) =>
+      isAdmin ? _firestore.collectionGroup('orders') : _orders(userId);
+
+  Future<List<Parcel>> _toParcels(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
   ) async {
-    final data = cargo.data();
-    final current = data['ownerStudentId'];
-    final ownerUid = data['ownerUid'];
-    final canWeigh =
-        data['status'] != ParcelStatus.transit.name &&
-        data['status'] != ParcelStatus.arrived.name &&
-        data['status'] != ParcelStatus.delivered.name;
-    if (!canWeigh && current is String && current.trim().isNotEmpty) {
-      return data;
-    }
-    if (ownerUid is! String || ownerUid.isEmpty) return data;
-    try {
-      final user = await _firestore.collection('users').doc(ownerUid).get();
-      final studentId = user.data()?['studentId'];
-      if (studentId is! String || studentId.trim().isEmpty) return data;
-      if (current != studentId.trim()) {
-        await cargo.reference.update({'ownerStudentId': studentId.trim()});
+    final profiles = <String, Map<String, dynamic>>{};
+    final parcels = <Parcel>[];
+    for (final document in snapshot.docs) {
+      // Зөвхөн users/{uid}/orders/{orderId} замтайг авна.
+      final user = document.reference.parent.parent;
+      if (user == null || user.parent.id != 'users') continue;
+      final order = document.data();
+      if (_isCanceledOrder(order['status'])) continue;
+      try {
+        final profile = profiles[user.id] ??=
+            (await user.get()).data() ?? <String, dynamic>{};
+        parcels.add(
+          _mapper.fromOrderDocument(
+            path: document.reference.path,
+            orderId: document.id,
+            ownerUid: user.id,
+            order: order,
+            profile: profile,
+          ),
+        );
+      } on FormatException catch (error) {
+        debugPrint('[orders] ${document.id} формат буруу: ${error.message}');
       }
-      return {...data, 'ownerStudentId': studentId.trim()};
-    } on FirebaseException {
-      return data;
     }
+    parcels.sort(_compareOldestFirst);
+    return List<Parcel>.unmodifiable(parcels);
   }
 
   @override
   Stream<List<Parcel>> watchParcels({
     required String userId,
     bool isAdmin = false,
-  }) {
-    final query = isAdmin
-        ? _cargos
-        : _cargos.where('ownerUid', isEqualTo: userId);
-    return query.snapshots().asyncMap((snapshot) async {
-      final parcels = <Parcel>[];
-      for (final document in snapshot.docs) {
-        try {
-          final data = isAdmin
-              ? await _withStudentId(document)
-              : document.data();
-          parcels.add(_mapper.fromCargoDocument(document.id, data));
-        } on FormatException catch (error) {
-          debugPrint('[cargos] ${document.id} формат буруу: ${error.message}');
-          continue;
-        }
-      }
-      parcels.sort(_compareOldestFirst);
-      return List<Parcel>.unmodifiable(parcels);
-    });
-  }
-
-  @override
-  Stream<void> watchShopLiteOrders({
-    required String userId,
-    required String ownerName,
-    required String ownerPhone,
-    String ownerStudentId = '',
-  }) {
-    return _firestore
-        .collection('users')
-        .doc(userId)
-        .collection('orders')
-        .snapshots()
-        .asyncMap((_) async {
-          await importShopLiteOrders(
-            userId: userId,
-            ownerName: ownerName,
-            ownerPhone: ownerPhone,
-            ownerStudentId: ownerStudentId,
-          );
-        });
-  }
-
-  @override
-  Future<void> importShopLiteOrders({
-    required String userId,
-    required String ownerName,
-    required String ownerPhone,
-    String ownerStudentId = '',
-  }) async {
-    late final QuerySnapshot<Map<String, dynamic>> orders;
-    try {
-      orders = await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('orders')
-          .get();
-    } on FirebaseException catch (error) {
-      if (error.code == 'permission-denied') {
-        debugPrint('[import] users/$userId/orders унших эрхгүй: $error');
-        return;
-      }
-      rethrow;
-    }
-    final activeOrderIds = <String>{};
-    for (final order in orders.docs) {
-      try {
-        final orderData = order.data();
-        activeOrderIds.add(order.id);
-        if (_isCanceledOrder(orderData['status'])) {
-          await _firestore.runTransaction((transaction) async {
-            final cargoReference = _cargos.doc(order.id);
-            final existing = await transaction.get(cargoReference);
-            if (existing.exists) transaction.delete(cargoReference);
-          });
-          continue;
-        }
-        final importedAt = DateTime.now();
-        final parcel = _mapper.mapOrder(
-          orderId: order.id,
-          ownerUid: userId,
-          ownerName: ownerName,
-          ownerPhone: ownerPhone,
-          ownerStudentId: ownerStudentId,
-          orderData: orderData,
-          importedAt: importedAt,
-        );
-        final cargoReference = _cargos.doc(order.id);
-        final cargoDocument = _mapper.toCargoDocument(
-          parcel: parcel,
-          orderData: orderData,
-          importedAt: importedAt,
-        );
-        await _firestore.runTransaction((transaction) async {
-          final existing = await transaction.get(cargoReference);
-          if (existing.exists) return;
-          transaction.set(cargoReference, cargoDocument);
-        });
-      } on FormatException catch (error) {
-        debugPrint('[import] ${order.id} захиалгын формат буруу: ${error.message}');
-        continue;
-      } on FirebaseException catch (error) {
-        debugPrint('[import] ${order.id} -> cargos алдаа: ${error.code}');
-        if (error.code == 'permission-denied') continue;
-        rethrow;
-      }
-    }
-
-    // Offline cache дутуу байж болох тул ачаа устгахгүй.
-    if (orders.metadata.isFromCache) return;
-
-    final importedCargos = await _cargos
-        .where('ownerUid', isEqualTo: userId)
-        .get();
-    for (final cargo in importedCargos.docs) {
-      final data = cargo.data();
-      final sourceOrderId = data['sourceOrderId'] is String
-          ? data['sourceOrderId'] as String
-          : data['orderId'] is String
-          ? data['orderId'] as String
-          : null;
-      if (_isCanceledOrder(data['orderStatus']) ||
-          _isCanceledOrder(data['status'])) {
-        await _firestore.runTransaction((transaction) async {
-          transaction.delete(cargo.reference);
-        });
-        continue;
-      }
-      if (sourceOrderId == null || activeOrderIds.contains(sourceOrderId)) {
-        continue;
-      }
-      await _firestore.runTransaction((transaction) async {
-        transaction.delete(cargo.reference);
-      });
-    }
-  }
-
-  @override
-  Stream<void> watchAllShopLiteOrders() {
-    return _firestore
-        .collectionGroup('orders')
-        .snapshots()
-        .asyncMap(_importOrdersAsAdmin);
-  }
-
-  @override
-  Future<void> importAllShopLiteOrders() async {
-    await _importOrdersAsAdmin(
-      await _firestore.collectionGroup('orders').get(),
-    );
-  }
-
-  Future<void> _importOrdersAsAdmin(
-    QuerySnapshot<Map<String, dynamic>> orders,
-  ) async {
-    final existingCargos = await _cargos.get();
-    final cargoIds = {for (final cargo in existingCargos.docs) cargo.id};
-    final profiles = <String, Map<String, dynamic>>{};
-
-    for (final order in orders.docs) {
-      // Зөвхөн users/{uid}/orders/{orderId} замтайг авна.
-      final userReference = order.reference.parent.parent;
-      if (userReference == null || userReference.parent.id != 'users') continue;
-      try {
-        final orderData = order.data();
-        final cargoReference = _cargos.doc(order.id);
-        if (_isCanceledOrder(orderData['status'])) {
-          if (cargoIds.contains(order.id)) await cargoReference.delete();
-          continue;
-        }
-        if (cargoIds.contains(order.id)) continue;
-
-        final uid = userReference.id;
-        final profile = profiles[uid] ??=
-            (await userReference.get()).data() ?? <String, dynamic>{};
-        String read(String key) {
-          final value = profile[key];
-          return value is String ? value.trim() : '';
-        }
-
-        final importedAt = DateTime.now();
-        final parcel = _mapper.mapOrder(
-          orderId: order.id,
-          ownerUid: uid,
-          ownerName: read('name'),
-          ownerPhone: read('phone'),
-          ownerStudentId: read('studentId'),
-          orderData: orderData,
-          importedAt: importedAt,
-        );
-        final cargoDocument = _mapper.toCargoDocument(
-          parcel: parcel,
-          orderData: orderData,
-          importedAt: importedAt,
-        );
-        await _firestore.runTransaction((transaction) async {
-          final existing = await transaction.get(cargoReference);
-          if (existing.exists) return;
-          transaction.set(cargoReference, cargoDocument);
-        });
-      } on FormatException catch (error) {
-        debugPrint('[admin import] ${order.id} формат буруу: ${error.message}');
-      } on FirebaseException catch (error) {
-        debugPrint('[admin import] ${order.id} алдаа: ${error.code}');
-      }
-    }
-  }
+  }) => _query(userId, isAdmin).snapshots().asyncMap(_toParcels);
 
   @override
   Future<List<Parcel>> getParcels({
     required String userId,
     bool isAdmin = false,
-  }) async {
-    final snapshot = isAdmin
-        ? await _cargos.get()
-        : await _cargos.where('ownerUid', isEqualTo: userId).get();
-    final parcels = <Parcel>[
-      for (final document in snapshot.docs)
-        _mapper.fromCargoDocument(
-          document.id,
-          isAdmin ? await _withStudentId(document) : document.data(),
-        ),
-    ]..sort(_compareOldestFirst);
-    return List.unmodifiable(parcels);
-  }
+  }) async => _toParcels(await _query(userId, isAdmin).get());
 
+  /// [documentId] нь захиалгын бүтэн зам (Parcel.orderId).
   @override
   Future<void> saveCargoPricing({
     required String documentId,
@@ -319,51 +107,45 @@ class FirebaseParcelRepository
     if (basePriceMnt < 0) {
       throw StateError('Үндсэн үнэ буруу байна.');
     }
-    final reference = _cargos.doc(documentId);
+    final reference = _firestore.doc(documentId);
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(reference);
-      if (!snapshot.exists) throw StateError('Ачаа олдсонгүй.');
-      if (snapshot.data()?['status'] != ParcelStatus.warehouse.name) {
+      if (!snapshot.exists) throw StateError('Захиалга олдсонгүй.');
+      final cargo = snapshot.data()?['cargo'];
+      if (cargo is! Map || cargo['status'] != ParcelStatus.warehouse.name) {
         throw StateError('Жинг зөвхөн «Агуулахад ирсэн» төлөвт бүртгэнэ.');
       }
-      final ownerUid = snapshot.data()?['ownerUid'];
-      var storedId = snapshot.data()?['ownerStudentId'];
-      if (ownerUid is String && ownerUid.isNotEmpty) {
-        final user = await transaction.get(
-          _firestore.collection('users').doc(ownerUid),
-        );
-        storedId = user.data()?['studentId'] ?? storedId;
-      }
-      if (storedId is! String || storedId.trim().isEmpty) {
+      final user = await transaction.get(reference.parent.parent!);
+      final studentId = user.data()?['studentId'];
+      if (studentId is! String || studentId.trim().isEmpty) {
         throw StateError('Эзний профайлд оюутны ID алга байна.');
       }
       final shippingFeeMnt = calculateCargoShippingFee(
         weightKg: weightKg,
-        studentId: storedId,
+        studentId: studentId,
       );
       final totalPriceMnt = basePriceMnt + shippingFeeMnt;
       transaction.update(reference, {
-        'weightKg': weightKg,
-        'ownerStudentId': storedId.trim(),
-        'basePriceMnt': basePriceMnt,
-        'shippingFeeMnt': shippingFeeMnt,
-        'totalPriceMnt': totalPriceMnt,
-        'priceMnt': totalPriceMnt,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'cargo.weightKg': weightKg,
+        'cargo.basePriceMnt': basePriceMnt,
+        'cargo.shippingFeeMnt': shippingFeeMnt,
+        'cargo.totalPriceMnt': totalPriceMnt,
+        'cargo.priceMnt': totalPriceMnt,
+        'cargo.updatedAt': FieldValue.serverTimestamp(),
       });
     });
   }
 
   @override
   Future<void> advanceCargoStatus({required String documentId}) async {
-    final reference = _cargos.doc(documentId);
+    final reference = _firestore.doc(documentId);
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(reference);
-      if (!snapshot.exists) throw StateError('Ачаа олдсонгүй.');
-      final data = snapshot.data();
-      final statusName = data?['status'];
+      if (!snapshot.exists) throw StateError('Захиалга олдсонгүй.');
+      final raw = snapshot.data()?['cargo'];
+      final cargo = raw is Map ? raw : const {};
       final current = ParcelStatus.values.firstWhere(
-        (status) => status.name == statusName,
+        (status) => status.name == cargo['status'],
         orElse: () => ParcelStatus.registered,
       );
       if (current == ParcelStatus.delivered) {
@@ -371,8 +153,8 @@ class FirebaseParcelRepository
       }
       final next = ParcelStatus.values[current.step];
       if (next == ParcelStatus.transit) {
-        final weight = data?['weightKg'];
-        final total = data?['totalPriceMnt'] ?? data?['priceMnt'];
+        final weight = cargo['weightKg'];
+        final total = cargo['totalPriceMnt'];
         if (weight is! num ||
             !isValidCargoWeight(weight.toDouble()) ||
             total is! num ||
@@ -381,98 +163,100 @@ class FirebaseParcelRepository
         }
       }
       transaction.update(reference, {
-        'status': next.name,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'history': FieldValue.arrayUnion([
+        'cargo.status': next.name,
+        'cargo.updatedAt': FieldValue.serverTimestamp(),
+        'cargo.history': FieldValue.arrayUnion([
           {
             'title': '${current.label} -> ${next.label}',
             'time': Timestamp.now(),
             'status': next.name,
-            'previousStatus': current.name,
-            'newStatus': next.name,
-            'previousStatusLabel': current.label,
-            'newStatusLabel': next.label,
-          },
-        ]),
-        'statusHistory': FieldValue.arrayUnion([
-          {
-            'previousStatus': current.name,
-            'newStatus': next.name,
-            'previousStatusLabel': current.label,
-            'newStatusLabel': next.label,
-            'changedAt': Timestamp.now(),
           },
         ]),
       });
     });
   }
 
+  /// Хэрэглэгч трак кодоо гараар бүртгэх.
   @override
   Future<void> addParcel({required Parcel parcel}) async {
-    final documentId = parcel.orderId ?? parcel.trackingId;
-    final reference = _cargos.doc(documentId);
-    const duplicate = 'Энэ трак код бүртгэгдсэн байна.';
-    try {
-      final sameCode = await _cargos
-          .where('trackingCode', isEqualTo: parcel.trackingId)
-          .limit(1)
-          .get();
-      if (sameCode.docs.isNotEmpty) throw StateError(duplicate);
-    } on FirebaseException catch (error) {
-      // Бусдын ачааг унших эрхгүй бол доорх document ID шалгалт үлдэнэ.
-      if (error.code != 'permission-denied') rethrow;
+    if (parcel.trackingId.contains('/')) {
+      throw StateError('Трак кодод «/» тэмдэг оруулж болохгүй.');
     }
-    try {
-      // Rules: байхгүй document-ийг уншиж болно, бусдынхыг болохгүй.
-      await reference.get();
-    } on FirebaseException catch (error) {
-      if (error.code == 'permission-denied') throw StateError(duplicate);
-      rethrow;
-    }
+    final reference = _orders(parcel.userId).doc(parcel.trackingId);
     await _firestore.runTransaction((transaction) async {
       final existing = await transaction.get(reference);
       if (existing.exists) {
-        throw StateError(duplicate);
+        throw StateError('Энэ трак код бүртгэгдсэн байна.');
       }
-
       transaction.set(reference, {
-        'ownerUid': parcel.userId,
-        'ownerName': parcel.ownerName,
-        'ownerPhone': parcel.ownerPhone,
-        'ownerStudentId': parcel.ownerStudentId,
-        if (parcel.orderId != null) 'sourceOrderId': parcel.orderId,
-        if (parcel.orderId != null) 'orderId': parcel.orderId,
         'trackingCode': parcel.trackingId,
         'title': parcel.title,
-        'store': parcel.store,
-        'orderCustomerName': parcel.orderCustomerName,
-        'orderPhone': parcel.orderPhone,
-        'orderAddress': parcel.orderAddress,
-        'itemCount': parcel.items.fold(
-          0,
-          (total, item) => total + item.quantity,
-        ),
-        'items': [
-          for (final item in parcel.items)
-            {
-              'productId': item.productId,
-              'title': item.title,
-              'price': item.price,
-              'quantity': item.quantity,
-            },
-        ],
-        'status': parcel.status.name,
+        'delivery': parcel.store,
+        'customerName': parcel.ownerName,
+        'phone': parcel.ownerPhone,
+        'address': '',
+        'items': <Object>[],
+        'itemCount': 0,
+        'total': 0,
+        'status': 'pending',
         'createdAt': Timestamp.fromDate(parcel.createdAt),
-        'updatedAt': Timestamp.fromDate(parcel.updatedAt),
-        'history': [
-          for (final entry in parcel.timeline)
-            {
-              'title': entry.title,
-              'time': Timestamp.fromDate(entry.time),
-              'status': entry.status?.name,
-            },
-        ],
+        'cargo': {'status': ParcelStatus.registered.name},
       });
     });
+  }
+
+  /// Хуучин cargos collection дахь жин, статусыг захиалга руу нэг удаа
+  /// шилжүүлнэ (зөвхөн админ). Бүгд шилжсэний дараа устгаж болно.
+  @override
+  Future<void> migrateLegacyCargos() async {
+    final cargos = await _firestore.collection('cargos').get();
+    for (final document in cargos.docs) {
+      final data = document.data();
+      final uid = data['ownerUid'];
+      if (data['migrated'] == true || uid is! String || uid.isEmpty) continue;
+      final sourceId = data['sourceOrderId'] ?? data['orderId'];
+      final reference = _orders(uid)
+          .doc(sourceId is String ? sourceId : document.id);
+      final cargo = <String, dynamic>{
+        for (final key in const [
+          'status',
+          'weightKg',
+          'basePriceMnt',
+          'shippingFeeMnt',
+          'totalPriceMnt',
+          'priceMnt',
+          'history',
+          'updatedAt',
+        ])
+          if (data[key] != null) key: data[key],
+      };
+      try {
+        final order = await reference.get();
+        if (order.exists) {
+          if (order.data()?['cargo'] == null) {
+            await reference.update({'cargo': cargo});
+          }
+        } else if (sourceId == null) {
+          // Гараар бүртгэсэн ачаа: захиалгын document шинээр үүсгэнэ.
+          await reference.set({
+            'trackingCode': data['trackingCode'] ?? document.id,
+            'title': data['title'] ?? '',
+            'delivery': data['store'] ?? '',
+            'customerName': data['ownerName'] ?? '',
+            'phone': data['ownerPhone'] ?? '',
+            'address': '',
+            'items': <Object>[],
+            'itemCount': 0,
+            'total': 0,
+            'status': 'pending',
+            'createdAt': data['createdAt'] ?? Timestamp.now(),
+            'cargo': cargo,
+          });
+        }
+        await document.reference.update({'migrated': true});
+      } on FirebaseException catch (error) {
+        debugPrint('[migrate] ${document.id} алдаа: ${error.code}');
+      }
+    }
   }
 }

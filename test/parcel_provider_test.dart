@@ -70,17 +70,6 @@ class _FailingParcelRepository implements ParcelRepository {
   }
 
   @override
-  Future<void> importShopLiteOrders({
-    required String userId,
-    required String ownerName,
-    required String ownerPhone,
-    String ownerStudentId = '',
-  }) async {}
-
-  @override
-  Future<void> importAllShopLiteOrders() async {}
-
-  @override
   Future<void> saveCargoPricing({
     required String documentId,
     required double weightKg,
@@ -89,4 +78,7 @@ class _FailingParcelRepository implements ParcelRepository {
 
   @override
   Future<void> advanceCargoStatus({required String documentId}) async {}
+
+  @override
+  Future<void> migrateLegacyCargos() async {}
 }
