@@ -78,6 +78,9 @@ class _FailingParcelRepository implements ParcelRepository {
   }) async {}
 
   @override
+  Future<void> importAllShopLiteOrders() async {}
+
+  @override
   Future<void> saveCargoPricing({
     required String documentId,
     required double weightKg,
