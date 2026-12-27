@@ -130,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                   const SizedBox(height: 26),
                   HomeSectionHeading(
-                    title: 'Сүүлийн ачаанууд',
+                    title: 'Ачаанууд',
                     trailing: 'Бүгдийг харах',
                     onTrailingTap: () => _openParcels(),
                   ),
@@ -138,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (recentParcels.isEmpty)
                     const EmptyRecentParcels()
                   else
-                    for (final parcel in recentParcels.take(3))
+                    for (final parcel in recentParcels)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: RecentParcelTile(

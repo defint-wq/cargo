@@ -17,6 +17,9 @@ abstract interface class ParcelRepository {
     String ownerStudentId = '',
   });
 
+  /// Админ: бүх хэрэглэгчийн захиалгаас дутуу ачааг үүсгэнэ.
+  Future<void> importAllShopLiteOrders();
+
   Future<void> saveCargoPricing({
     required String documentId,
     required double weightKg,

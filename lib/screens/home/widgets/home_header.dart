@@ -14,14 +14,14 @@ class HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: AppColors.cobalt,
-            borderRadius: BorderRadius.circular(15),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: Image.asset(
+            'assets/images/logo.png',
+            width: 56,
+            height: 56,
+            fit: BoxFit.cover,
           ),
-          child: const Icon(Icons.local_shipping_outlined, color: Colors.white),
         ),
         const SizedBox(width: 12),
         Expanded(

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../core/cargo_pricing.dart';
 import '../models/parcel.dart';
@@ -91,7 +92,8 @@ class FirebaseParcelRepository
               ? await _withStudentId(document)
               : document.data();
           parcels.add(_mapper.fromCargoDocument(document.id, data));
-        } on FormatException {
+        } on FormatException catch (error) {
+          debugPrint('[cargos] ${document.id} формат буруу: ${error.message}');
           continue;
         }
       }
@@ -137,7 +139,10 @@ class FirebaseParcelRepository
           .collection('orders')
           .get();
     } on FirebaseException catch (error) {
-      if (error.code == 'permission-denied') return;
+      if (error.code == 'permission-denied') {
+        debugPrint('[import] users/$userId/orders унших эрхгүй: $error');
+        return;
+      }
       rethrow;
     }
     final activeOrderIds = <String>{};
@@ -174,9 +179,11 @@ class FirebaseParcelRepository
           if (existing.exists) return;
           transaction.set(cargoReference, cargoDocument);
         });
-      } on FormatException {
+      } on FormatException catch (error) {
+        debugPrint('[import] ${order.id} захиалгын формат буруу: ${error.message}');
         continue;
       } on FirebaseException catch (error) {
+        debugPrint('[import] ${order.id} -> cargos алдаа: ${error.code}');
         if (error.code == 'permission-denied') continue;
         rethrow;
       }
@@ -208,6 +215,77 @@ class FirebaseParcelRepository
       await _firestore.runTransaction((transaction) async {
         transaction.delete(cargo.reference);
       });
+    }
+  }
+
+  @override
+  Stream<void> watchAllShopLiteOrders() {
+    return _firestore
+        .collectionGroup('orders')
+        .snapshots()
+        .asyncMap(_importOrdersAsAdmin);
+  }
+
+  @override
+  Future<void> importAllShopLiteOrders() async {
+    await _importOrdersAsAdmin(
+      await _firestore.collectionGroup('orders').get(),
+    );
+  }
+
+  Future<void> _importOrdersAsAdmin(
+    QuerySnapshot<Map<String, dynamic>> orders,
+  ) async {
+    final existingCargos = await _cargos.get();
+    final cargoIds = {for (final cargo in existingCargos.docs) cargo.id};
+    final profiles = <String, Map<String, dynamic>>{};
+
+    for (final order in orders.docs) {
+      // Зөвхөн users/{uid}/orders/{orderId} замтайг авна.
+      final userReference = order.reference.parent.parent;
+      if (userReference == null || userReference.parent.id != 'users') continue;
+      try {
+        final orderData = order.data();
+        final cargoReference = _cargos.doc(order.id);
+        if (_isCanceledOrder(orderData['status'])) {
+          if (cargoIds.contains(order.id)) await cargoReference.delete();
+          continue;
+        }
+        if (cargoIds.contains(order.id)) continue;
+
+        final uid = userReference.id;
+        final profile = profiles[uid] ??=
+            (await userReference.get()).data() ?? <String, dynamic>{};
+        String read(String key) {
+          final value = profile[key];
+          return value is String ? value.trim() : '';
+        }
+
+        final importedAt = DateTime.now();
+        final parcel = _mapper.mapOrder(
+          orderId: order.id,
+          ownerUid: uid,
+          ownerName: read('name'),
+          ownerPhone: read('phone'),
+          ownerStudentId: read('studentId'),
+          orderData: orderData,
+          importedAt: importedAt,
+        );
+        final cargoDocument = _mapper.toCargoDocument(
+          parcel: parcel,
+          orderData: orderData,
+          importedAt: importedAt,
+        );
+        await _firestore.runTransaction((transaction) async {
+          final existing = await transaction.get(cargoReference);
+          if (existing.exists) return;
+          transaction.set(cargoReference, cargoDocument);
+        });
+      } on FormatException catch (error) {
+        debugPrint('[admin import] ${order.id} формат буруу: ${error.message}');
+      } on FirebaseException catch (error) {
+        debugPrint('[admin import] ${order.id} алдаа: ${error.code}');
+      }
     }
   }
 

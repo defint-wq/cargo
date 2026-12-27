@@ -104,6 +104,12 @@ class FakeParcelRepository implements ParcelRepository, ParcelStreamRepository {
   }) async {}
 
   @override
+  Future<void> importAllShopLiteOrders() async {}
+
+  @override
+  Stream<void> watchAllShopLiteOrders() => const Stream<void>.empty();
+
+  @override
   Future<void> saveCargoPricing({
     required String documentId,
     required double weightKg,

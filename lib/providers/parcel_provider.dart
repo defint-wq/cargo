@@ -45,7 +45,14 @@ class ParcelProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      if (!isAdmin) {
+      if (isAdmin) {
+        // Импорт амжилтгүй болсон ч бүртгэлтэй ачааг харуулна.
+        try {
+          await _repository.importAllShopLiteOrders();
+        } on FirebaseException catch (error) {
+          debugPrint('[admin import] алдаа: ${error.code} ${error.message}');
+        }
+      } else {
         await _repository.importShopLiteOrders(
           userId: userId,
           ownerName: ownerName,
@@ -117,13 +124,23 @@ class ParcelProvider extends ChangeNotifier {
             },
             onError: (Object error) {
               if (generation != _listenerGeneration) return;
-              _error = null;
-              _state = ParcelLoadState.data;
+              debugPrint('[cargos] listener алдаа: $error');
+              _error = _friendlyStreamError(error);
+              _state = ParcelLoadState.error;
+              // Алдаа гарсан listener-ийг дараа нь дахин эхлүүлэх боломжтой.
+              _activeAccountKey = null;
               notifyListeners();
             },
           );
 
-      if (!isAdmin) {
+      if (isAdmin) {
+        _shopLiteSubscription = streamRepository.watchAllShopLiteOrders().listen(
+          (_) {},
+          onError: (Object error) {
+            debugPrint('[admin import] listener алдаа: $error');
+          },
+        );
+      } else {
         _shopLiteSubscription = streamRepository
             .watchShopLiteOrders(
               userId: userId,
@@ -135,6 +152,7 @@ class ParcelProvider extends ChangeNotifier {
               (_) {},
               onError: (Object error) {
                 if (generation != _listenerGeneration) return;
+                debugPrint('[import] listener алдаа: $error');
                 if (error is FirebaseException &&
                     error.code == 'permission-denied') {
                   _error = null;
