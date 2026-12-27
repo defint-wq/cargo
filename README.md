@@ -91,7 +91,12 @@ test/                         # unit ба widget тестүүд
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/ub_status.png" width="220"> | <img src="docs/screenshots/taken.png" width="220"> | <img src="docs/screenshots/history.png" width="220"> |
  
-## 6. Хийж амжаагүй зүйлс
+
+## 6. apk татах
+
+``` build/app/outputs/flutter-apk/app-release.apk ```
+
+## 7. Хийж амжаагүй зүйлс
 
 - Нүүр хуудасны мэдэгдлийн (хонх) товч ажиллаагүй байгаа.
 - И-мэйл баталгаажуулалт болон нууц үг сэргээх боломж байхгүй.
