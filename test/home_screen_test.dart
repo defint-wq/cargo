@@ -23,7 +23,7 @@ void main() {
       routes: [
         GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
         GoRoute(
-          path: '/parcels',
+          path: '/cargo',
           builder: (context, state) => ParcelsScreen(
             group: ParcelStatusGroup.values
                 .where(

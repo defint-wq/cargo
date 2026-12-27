@@ -15,6 +15,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _phone;
+  late final TextEditingController _studentId;
 
   @override
   void initState() {
@@ -22,12 +23,14 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     final auth = context.read<AuthProvider>();
     _name = TextEditingController(text: auth.account?.name ?? '');
     _phone = TextEditingController(text: auth.account?.phone ?? '');
+    _studentId = TextEditingController(text: auth.account?.studentId ?? '');
   }
 
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
+    _studentId.dispose();
     super.dispose();
   }
 
@@ -36,6 +39,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     await context.read<AuthProvider>().completeProfile(
       name: _name.text,
       phone: _phone.text,
+      studentId: _studentId.text,
     );
   }
 
@@ -80,6 +84,14 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                       hintText: '8 оронтой, 6-9-өөр эхэлсэн',
                     ),
                     validator: _validatePhone,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _studentId,
+                    decoration: const InputDecoration(labelText: 'Оюутны ID'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Оюутны ID оруулна уу.'
+                        : null,
                   ),
                   if (auth.error != null) ...[
                     const SizedBox(height: 12),

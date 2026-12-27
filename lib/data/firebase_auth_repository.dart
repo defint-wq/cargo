@@ -7,6 +7,7 @@ class CargoAccount {
     required this.email,
     required this.name,
     required this.phone,
+    required this.studentId,
     required this.isAdmin,
     required this.hasCargoProfile,
   });
@@ -15,6 +16,7 @@ class CargoAccount {
   final String email;
   final String name;
   final String phone;
+  final String studentId;
   final bool isAdmin;
   final bool hasCargoProfile;
 }
@@ -59,6 +61,7 @@ class FirebaseAuthRepository {
     final data = userDocument.data() ?? const <String, dynamic>{};
     final storedName = _nonEmptyString(data['name']);
     final storedPhone = _nonEmptyString(data['phone']);
+    final storedStudentId = _nonEmptyString(data['studentId']);
     final name = storedName ?? user.displayName ?? '';
     final phone = storedPhone ?? '';
     final token = await user.getIdTokenResult();
@@ -69,11 +72,13 @@ class FirebaseAuthRepository {
       email: user.email ?? '',
       name: name,
       phone: phone,
+      studentId: storedStudentId ?? '',
       isAdmin: claims['admin'] == true || claims['role'] == 'admin',
       hasCargoProfile:
           storedName != null &&
           storedPhone != null &&
-          _isValidPhone(storedPhone),
+          _isValidPhone(storedPhone) &&
+          storedStudentId != null,
     );
   }
 
@@ -81,6 +86,7 @@ class FirebaseAuthRepository {
     required String uid,
     required String name,
     required String phone,
+    required String studentId,
   }) async {
     final normalizedName = name.trim();
     final normalizedPhone = phone.trim();
@@ -90,10 +96,15 @@ class FirebaseAuthRepository {
     if (!_isValidPhone(normalizedPhone)) {
       throw const FormatException('Утас 6-9 цифрээр эхэлсэн 8 оронтой байна.');
     }
+    final normalizedStudentId = studentId.trim();
+    if (normalizedStudentId.isEmpty) {
+      throw const FormatException('Оюутны ID оруулна уу.');
+    }
 
     await _firestore.collection('users').doc(uid).set({
       'name': normalizedName,
       'phone': normalizedPhone,
+      'studentId': normalizedStudentId,
     }, SetOptions(merge: true));
   }
 

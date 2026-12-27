@@ -35,15 +35,14 @@ service cloud.firestore {
     }
 
     match /cargos/{cargoId} {
-      allow read: if signedIn() &&
-        (isAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow read: if isAdmin() ||
+        (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow create: if isAdmin() ||
         (signedIn() && request.resource.data.ownerUid == request.auth.uid);
-      allow update: if isAdmin() ||
+      allow update: if isAdmin();
+      allow delete: if isAdmin() ||
         (signedIn() &&
-          resource.data.ownerUid == request.auth.uid &&
-          request.resource.data.ownerUid == request.auth.uid);
-      allow delete: if isAdmin();
+          resource.data.ownerUid == request.auth.uid);
     }
   }
 }

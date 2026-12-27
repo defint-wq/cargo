@@ -50,19 +50,31 @@ class AuthProvider extends ChangeNotifier {
     required String password,
     required String name,
     required String phone,
+    required String studentId,
   }) => _run(() async {
     final user = await _repository.register(email, password);
-    await _repository.saveCargoProfile(uid: user.uid, name: name, phone: phone);
+    await _repository.saveCargoProfile(
+      uid: user.uid,
+      name: name,
+      phone: phone,
+      studentId: studentId,
+    );
     await _loadUser(user);
   });
 
   Future<void> completeProfile({
     required String name,
     required String phone,
+    required String studentId,
   }) => _run(() async {
     final user = _firebaseUser;
     if (user == null) throw StateError('Sign in before completing the profile');
-    await _repository.saveCargoProfile(uid: user.uid, name: name, phone: phone);
+    await _repository.saveCargoProfile(
+      uid: user.uid,
+      name: name,
+      phone: phone,
+      studentId: studentId,
+    );
     await _loadUser(user);
   });
 

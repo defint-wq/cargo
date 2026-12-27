@@ -1,10 +1,43 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/cargo_pricing.dart';
 import '../models/parcel.dart';
+import '../models/parcel_status.dart';
 import 'parcel_repository.dart';
 import 'shoplite_order_mapper.dart';
 
-class FirebaseParcelRepository implements ParcelRepository {
+int _compareOldestFirst(Parcel first, Parcel second) {
+  final byCreatedAt = first.createdAt.compareTo(second.createdAt);
+  if (byCreatedAt != 0) return byCreatedAt;
+  final byTrackingId = first.trackingId.compareTo(second.trackingId);
+  if (byTrackingId != 0) return byTrackingId;
+  return first.orderId?.compareTo(second.orderId ?? '') ?? 0;
+}
+
+bool _isCanceledOrder(Object? status) {
+  if (status is! String) return false;
+  final normalized = status
+      .trim()
+      .toLowerCase()
+      .replaceAll('-', '')
+      .replaceAll('_', '')
+      .replaceAll(' ', '');
+  return normalized == 'cancelled' ||
+      normalized == 'canceled' ||
+      normalized == 'cancel' ||
+      normalized == 'rejected' ||
+      normalized == 'deleted' ||
+      normalized == 'void' ||
+      normalized == 'inactive' ||
+      normalized == 'cancellation' ||
+      normalized == 'cancell' ||
+      normalized == 'cancelleed' ||
+      normalized == 'цуцлагдсан' ||
+      normalized == 'цуцлэгдсэн';
+}
+
+class FirebaseParcelRepository
+    implements ParcelRepository, ParcelStreamRepository {
   FirebaseParcelRepository(this._firestore);
 
   final FirebaseFirestore _firestore;
@@ -14,10 +47,55 @@ class FirebaseParcelRepository implements ParcelRepository {
       _firestore.collection('cargos');
 
   @override
+  Stream<List<Parcel>> watchParcels({
+    required String userId,
+    bool isAdmin = false,
+  }) {
+    final query = isAdmin
+        ? _cargos
+        : _cargos.where('ownerUid', isEqualTo: userId);
+    return query.snapshots().map((snapshot) {
+      final parcels = <Parcel>[];
+      for (final document in snapshot.docs) {
+        try {
+          parcels.add(_mapper.fromCargoDocument(document.id, document.data()));
+        } on FormatException {
+          continue;
+        }
+      }
+      parcels.sort(_compareOldestFirst);
+      return List<Parcel>.unmodifiable(parcels);
+    });
+  }
+
+  @override
+  Stream<void> watchShopLiteOrders({
+    required String userId,
+    required String ownerName,
+    required String ownerPhone,
+    String ownerStudentId = '',
+  }) {
+    return _firestore
+        .collection('users')
+        .doc(userId)
+        .collection('orders')
+        .snapshots()
+        .asyncMap((_) async {
+          await importShopLiteOrders(
+            userId: userId,
+            ownerName: ownerName,
+            ownerPhone: ownerPhone,
+            ownerStudentId: ownerStudentId,
+          );
+        });
+  }
+
+  @override
   Future<void> importShopLiteOrders({
     required String userId,
     required String ownerName,
     required String ownerPhone,
+    String ownerStudentId = '',
   }) async {
     late final QuerySnapshot<Map<String, dynamic>> orders;
     try {
@@ -30,32 +108,71 @@ class FirebaseParcelRepository implements ParcelRepository {
       if (error.code == 'permission-denied') return;
       rethrow;
     }
+    final activeOrderIds = <String>{};
     for (final order in orders.docs) {
       try {
+        final orderData = order.data();
+        activeOrderIds.add(order.id);
+        if (_isCanceledOrder(orderData['status'])) {
+          await _firestore.runTransaction((transaction) async {
+            final cargoReference = _cargos.doc(order.id);
+            final existing = await transaction.get(cargoReference);
+            if (existing.exists) transaction.delete(cargoReference);
+          });
+          continue;
+        }
         final importedAt = DateTime.now();
         final parcel = _mapper.mapOrder(
           orderId: order.id,
           ownerUid: userId,
           ownerName: ownerName,
           ownerPhone: ownerPhone,
-          orderData: order.data(),
+          ownerStudentId: ownerStudentId,
+          orderData: orderData,
           importedAt: importedAt,
         );
         final cargoReference = _cargos.doc(order.id);
         final cargoDocument = _mapper.toCargoDocument(
           parcel: parcel,
-          orderData: order.data(),
+          orderData: orderData,
           importedAt: importedAt,
         );
-        cargoDocument.remove('status');
-        cargoDocument.remove('history');
-        await cargoReference.set(cargoDocument, SetOptions(merge: true));
+        await _firestore.runTransaction((transaction) async {
+          final existing = await transaction.get(cargoReference);
+          if (existing.exists) return;
+          transaction.set(cargoReference, cargoDocument);
+        });
       } on FormatException {
         continue;
       } on FirebaseException catch (error) {
         if (error.code == 'permission-denied') continue;
         rethrow;
       }
+    }
+
+    final importedCargos = await _cargos
+        .where('ownerUid', isEqualTo: userId)
+        .get();
+    for (final cargo in importedCargos.docs) {
+      final data = cargo.data();
+      final sourceOrderId = data['sourceOrderId'] is String
+          ? data['sourceOrderId'] as String
+          : data['orderId'] is String
+          ? data['orderId'] as String
+          : null;
+      if (_isCanceledOrder(data['orderStatus']) ||
+          _isCanceledOrder(data['status'])) {
+        await _firestore.runTransaction((transaction) async {
+          transaction.delete(cargo.reference);
+        });
+        continue;
+      }
+      if (sourceOrderId == null || activeOrderIds.contains(sourceOrderId)) {
+        continue;
+      }
+      await _firestore.runTransaction((transaction) async {
+        transaction.delete(cargo.reference);
+      });
     }
   }
 
@@ -70,8 +187,96 @@ class FirebaseParcelRepository implements ParcelRepository {
     final parcels = [
       for (final document in snapshot.docs)
         _mapper.fromCargoDocument(document.id, document.data()),
-    ]..sort((first, second) => second.updatedAt.compareTo(first.updatedAt));
+    ]..sort(_compareOldestFirst);
     return List.unmodifiable(parcels);
+  }
+
+  @override
+  Future<void> saveCargoPricing({
+    required String documentId,
+    required double weightKg,
+    required int basePriceMnt,
+  }) async {
+    if (!weightKg.isFinite || weightKg <= 0) {
+      throw StateError('Жин 0-ээс их байх ёстой.');
+    }
+    if (basePriceMnt < 0) {
+      throw StateError('Үндсэн үнэ буруу байна.');
+    }
+    final shippingFeeMnt = calculateCargoShippingFee(weightKg: weightKg);
+    final totalPriceMnt = calculateCargoTotalPrice(
+      basePriceMnt: basePriceMnt,
+      weightKg: weightKg,
+    );
+    final reference = _cargos.doc(documentId);
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(reference);
+      if (!snapshot.exists) throw StateError('Ачаа олдсонгүй.');
+      transaction.update(reference, {
+        'weightKg': weightKg,
+        'basePriceMnt': basePriceMnt,
+        'shippingFeeMnt': shippingFeeMnt,
+        'totalPriceMnt': totalPriceMnt,
+        'priceMnt': totalPriceMnt,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  @override
+  Future<void> advanceCargoStatus({required String documentId}) async {
+    final reference = _cargos.doc(documentId);
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(reference);
+      if (!snapshot.exists) throw StateError('Ачаа олдсонгүй.');
+      final data = snapshot.data();
+      final statusName = data?['status'];
+      final current = statusName is String
+          ? ParcelStatus.values
+                .where((status) => status.name == statusName)
+                .firstOrNull
+          : null;
+      if (current == null) throw StateError('Ачааны статус буруу байна.');
+      if (current == ParcelStatus.delivered) {
+        throw StateError('Ачаа аль хэдийн хүргэгдсэн.');
+      }
+      final next = ParcelStatus.values[current.step];
+      if (next == ParcelStatus.transit) {
+        final weight = data?['weightKg'];
+        final total = data?['totalPriceMnt'] ?? data?['priceMnt'];
+        if (weight is! num ||
+            !weight.toDouble().isFinite ||
+            weight.toDouble() <= 0 ||
+            total is! num ||
+            total.toInt() <= 0) {
+          throw StateError('Эхлээд жинг оруулна уу');
+        }
+      }
+      transaction.update(reference, {
+        'status': next.name,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'history': FieldValue.arrayUnion([
+          {
+            'title': '${current.label} -> ${next.label}',
+            'time': FieldValue.serverTimestamp(),
+            'status': next.name,
+            'previousStatus': current.name,
+            'newStatus': next.name,
+            'previousStatusLabel': current.label,
+            'newStatusLabel': next.label,
+          },
+        ]),
+        'statusHistory': FieldValue.arrayUnion([
+          {
+            'previousStatus': current.name,
+            'newStatus': next.name,
+            'previousStatusLabel': current.label,
+            'newStatusLabel': next.label,
+            'changedAt': FieldValue.serverTimestamp(),
+          },
+        ]),
+      });
+    });
   }
 
   @override
@@ -88,6 +293,7 @@ class FirebaseParcelRepository implements ParcelRepository {
         'ownerUid': parcel.userId,
         'ownerName': parcel.ownerName,
         'ownerPhone': parcel.ownerPhone,
+        'ownerStudentId': parcel.ownerStudentId,
         'sourceOrderId': documentId,
         'orderId': documentId,
         'trackingCode': parcel.trackingId,

@@ -9,10 +9,16 @@ import '../../providers/parcel_provider.dart';
 import '../../widgets/parcel_detail_sheet.dart';
 
 class ParcelsScreen extends StatefulWidget {
-  const ParcelsScreen({this.group, this.trackingId, super.key});
+  const ParcelsScreen({
+    this.group,
+    this.trackingId,
+    this.isAdmin = false,
+    super.key,
+  });
 
   final ParcelStatusGroup? group;
   final String? trackingId;
+  final bool isAdmin;
 
   @override
   State<ParcelsScreen> createState() => _ParcelsScreenState();
@@ -149,7 +155,7 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
                   return query.isEmpty ||
                       parcel.trackingId.toLowerCase().contains(query) ||
                       parcel.title.toLowerCase().contains(query);
-                }).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+                }).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
                 if (parcels.isEmpty) {
                   return _EmptyParcels(searching: query.isNotEmpty);
@@ -162,7 +168,24 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
                       const SizedBox(height: 10),
                   itemBuilder: (context, index) => _ParcelListTile(
                     parcel: parcels[index],
-                    onTap: () => showParcelDetails(context, parcels[index]),
+                    onTap: () => showParcelDetails(
+                      context,
+                      parcels[index],
+                      isAdmin: widget.isAdmin,
+                      onSavePricing: widget.isAdmin
+                          ? (documentId, weightKg, basePriceMnt) =>
+                                context.read<ParcelProvider>().saveCargoPricing(
+                                  documentId: documentId,
+                                  weightKg: weightKg,
+                                  basePriceMnt: basePriceMnt,
+                                )
+                          : null,
+                      onAdvanceStatus: widget.isAdmin
+                          ? (documentId) => context
+                                .read<ParcelProvider>()
+                                .advanceCargoStatus(documentId: documentId)
+                          : null,
+                    ),
                     onCopy: () =>
                         _copyTrackingId(context, parcels[index].trackingId),
                   ),

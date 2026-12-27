@@ -17,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
+  final _studentId = TextEditingController();
   bool _isRegistering = false;
   bool _obscurePassword = true;
 
@@ -26,6 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _password.dispose();
     _name.dispose();
     _phone.dispose();
+    _studentId.dispose();
     super.dispose();
   }
 
@@ -38,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _password.text,
         name: _name.text,
         phone: _phone.text,
+        studentId: _studentId.text,
       );
     } else {
       await auth.signIn(_email.text, _password.text);
@@ -98,6 +101,17 @@ class _LoginScreenState extends State<LoginScreen> {
                         validator: _validatePhone,
                       ),
                       const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _studentId,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Оюутны ID',
+                        ),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'Оюутны ID оруулна уу.'
+                            : null,
+                      ),
                     ],
                     TextFormField(
                       controller: _email,

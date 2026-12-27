@@ -9,6 +9,9 @@ class Parcel {
     required this.status,
     this.weightKg,
     this.priceMnt,
+    this.basePriceMnt,
+    this.shippingFeeMnt,
+    this.totalPriceMnt,
     this.eta,
     required this.createdAt,
     required this.updatedAt,
@@ -19,6 +22,7 @@ class Parcel {
     this.orderAddress = '',
     this.ownerName = '',
     this.ownerPhone = '',
+    this.ownerStudentId = '',
     this.orderId,
   }) : timeline = List.unmodifiable(timeline);
 
@@ -29,6 +33,9 @@ class Parcel {
   final ParcelStatus status;
   final double? weightKg;
   final int? priceMnt;
+  final int? basePriceMnt;
+  final int? shippingFeeMnt;
+  final int? totalPriceMnt;
   final DateTime? eta;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -39,6 +46,7 @@ class Parcel {
   final String orderAddress;
   final String ownerName;
   final String ownerPhone;
+  final String ownerStudentId;
   final String? orderId;
 }
 

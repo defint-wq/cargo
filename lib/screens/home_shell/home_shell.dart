@@ -24,7 +24,11 @@ class _HomeShellState extends State<HomeShell> {
     super.didChangeDependencies();
     final auth = context.read<AuthProvider>();
     final account = auth.account;
-    if (account == null) return;
+    if (account == null) {
+      _loadedAccountKey = null;
+      context.read<ParcelProvider>().stopListening();
+      return;
+    }
     final accountKey = '${account.uid}:${account.isAdmin}';
     if (accountKey == _loadedAccountKey) return;
     _loadedAccountKey = accountKey;
@@ -34,6 +38,7 @@ class _HomeShellState extends State<HomeShell> {
         userId: account.uid,
         ownerName: account.name,
         ownerPhone: account.phone,
+        ownerStudentId: account.studentId,
         isAdmin: account.isAdmin,
       );
     });
@@ -41,6 +46,8 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final isAdmin = auth.isAdmin;
     final parcels = context.watch<ParcelProvider>().parcels;
     final hasArrivedParcel = parcels.any(
       (parcel) => parcel.status == ParcelStatus.arrived,
@@ -49,8 +56,21 @@ class _HomeShellState extends State<HomeShell> {
       body: widget.navigationShell,
       extendBody: true,
       bottomNavigationBar: BottomNav(
-        currentIndex: widget.navigationShell.currentIndex,
-        onTap: widget.navigationShell.goBranch,
+        currentIndex: isAdmin
+            ? switch (widget.navigationShell.currentIndex) {
+                3 => 2,
+                1 => 1,
+                _ => 0,
+              }
+            : widget.navigationShell.currentIndex,
+        onTap: (index) {
+          if (isAdmin) {
+            widget.navigationShell.goBranch(index == 2 ? 3 : index);
+          } else {
+            widget.navigationShell.goBranch(index);
+          }
+        },
+        isAdmin: isAdmin,
         showArrivalDot: hasArrivedParcel,
       ),
     );

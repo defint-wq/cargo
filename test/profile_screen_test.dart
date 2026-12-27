@@ -9,7 +9,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cargo ID'), findsOneWidget);
+    expect(find.text('Оюутны ID'), findsOneWidget);
     expect(find.text('demo-user'), findsOneWidget);
     expect(find.text('Эрээн агуулах'), findsNothing);
     expect(find.text('Миний ачаанууд'), findsNothing);

@@ -21,10 +21,15 @@ class ShopLiteOrderMapper {
     required String ownerUid,
     required String ownerName,
     required String ownerPhone,
+    required String ownerStudentId,
     required Map<String, dynamic> orderData,
     required DateTime importedAt,
   }) {
     final createdAt = _readDate(orderData['createdAt'], 'createdAt');
+    final updatedAt =
+        _optionalDate(orderData['updatedAt']) ??
+        _optionalDate(orderData['modifiedAt']) ??
+        createdAt;
     final rawItems = orderData['items'];
     if (rawItems is! List || rawItems.isEmpty) {
       throw const FormatException(
@@ -55,6 +60,7 @@ class ShopLiteOrderMapper {
     final orderPhone = _readString(orderData['phone'], 'phone');
     final orderAddress = _readString(orderData['address'], 'address');
     final delivery = _readString(orderData['delivery'], 'delivery');
+    final basePriceMnt = _basePriceMnt(orderData);
 
     return Parcel(
       trackingId: trackingCodeFor(orderId),
@@ -64,7 +70,7 @@ class ShopLiteOrderMapper {
       store: delivery,
       status: ParcelStatus.registered,
       createdAt: createdAt,
-      updatedAt: importedAt,
+      updatedAt: updatedAt,
       timeline: [
         ParcelTimelineEntry(
           title: 'ShopLite захиалгыг ачаанд бүртгэлээ',
@@ -73,11 +79,15 @@ class ShopLiteOrderMapper {
         ),
       ],
       items: items,
+      basePriceMnt: basePriceMnt,
+      shippingFeeMnt: 0,
+      totalPriceMnt: basePriceMnt,
       orderCustomerName: orderCustomerName,
       orderPhone: orderPhone,
       orderAddress: orderAddress,
       ownerName: ownerName,
       ownerPhone: ownerPhone,
+      ownerStudentId: ownerStudentId,
     );
   }
 
@@ -90,6 +100,7 @@ class ShopLiteOrderMapper {
       'ownerUid': parcel.userId,
       'ownerName': parcel.ownerName,
       'ownerPhone': parcel.ownerPhone,
+      'ownerStudentId': parcel.ownerStudentId,
       'sourceOrderId': parcel.orderId,
       'orderId': parcel.orderId,
       'trackingCode': parcel.trackingId,
@@ -100,13 +111,16 @@ class ShopLiteOrderMapper {
       'orderAddress': parcel.orderAddress,
       'orderStatus': orderData['status'],
       'itemCount': orderData['itemCount'],
+      'basePriceMnt': parcel.basePriceMnt ?? 0,
+      'shippingFeeMnt': parcel.shippingFeeMnt ?? 0,
+      'totalPriceMnt': parcel.totalPriceMnt ?? parcel.basePriceMnt ?? 0,
       'items': [
         for (final rawItem in orderData['items'] as List)
           Map<String, dynamic>.from(rawItem as Map),
       ],
       'status': ParcelStatus.registered.name,
       'createdAt': Timestamp.fromDate(parcel.createdAt),
-      'updatedAt': Timestamp.fromDate(importedAt),
+      'updatedAt': Timestamp.fromDate(parcel.updatedAt),
       'history': [
         {
           'title': 'ShopLite захиалгыг ачаанд бүртгэлээ',
@@ -153,6 +167,36 @@ class ShopLiteOrderMapper {
           ),
         );
       }
+
+      final statusHistory = data['statusHistory'];
+      if (statusHistory is List) {
+        for (final rawEntry in statusHistory) {
+          if (rawEntry is! Map) continue;
+          final entry = Map<String, dynamic>.from(rawEntry);
+          final time = _optionalDate(entry['changedAt']);
+          if (time == null) continue;
+          final previousLabel =
+              _optionalString(entry['previousStatusLabel']) ??
+              _optionalString(entry['previousStatus']) ??
+              '';
+          final newLabel =
+              _optionalString(entry['newStatusLabel']) ??
+              _optionalString(entry['newStatus']) ??
+              '';
+          if (newLabel.isEmpty) continue;
+          timeline.add(
+            ParcelTimelineEntry(
+              title: previousLabel.isEmpty
+                  ? newLabel
+                  : '$previousLabel -> $newLabel',
+              time: time,
+              status: _optionalString(entry['newStatus']) is String
+                  ? _parcelStatus(entry['newStatus'] as String)
+                  : null,
+            ),
+          );
+        }
+      }
     }
 
     final statusName = data['status'];
@@ -161,6 +205,15 @@ class ShopLiteOrderMapper {
         _optionalDate(data['updatedAt']) ??
         _optionalDate(data['importedAt']) ??
         createdAt;
+    final shippingFeeMnt = _optionalInt(
+      data['shippingFeeMnt'],
+      'shippingFeeMnt',
+    );
+    final totalPriceMnt =
+        _optionalInt(data['totalPriceMnt'], 'totalPriceMnt') ??
+        _optionalInt(data['priceMnt'], 'priceMnt');
+    final basePriceMnt =
+        _optionalInt(data['basePriceMnt'], 'basePriceMnt') ?? 0;
 
     return Parcel(
       trackingId: _optionalString(data['trackingCode']) ?? documentId,
@@ -176,6 +229,9 @@ class ShopLiteOrderMapper {
           : ParcelStatus.registered,
       weightKg: _optionalDouble(data['weightKg'], 'weightKg'),
       priceMnt: _optionalInt(data['priceMnt'], 'priceMnt'),
+      basePriceMnt: basePriceMnt,
+      shippingFeeMnt: shippingFeeMnt,
+      totalPriceMnt: totalPriceMnt,
       eta: _optionalDate(data['eta']),
       createdAt: createdAt,
       updatedAt: updatedAt,
@@ -195,8 +251,13 @@ class ShopLiteOrderMapper {
           '',
       ownerName: _optionalString(data['ownerName']) ?? '',
       ownerPhone: _optionalString(data['ownerPhone']) ?? '',
+      ownerStudentId: _optionalString(data['ownerStudentId']) ?? '',
     );
   }
+}
+
+int _basePriceMnt(Map<String, dynamic> orderData) {
+  return _optionalInt(orderData['basePriceMnt'], 'basePriceMnt') ?? 0;
 }
 
 DateTime _readDate(Object? value, String field) => switch (value) {

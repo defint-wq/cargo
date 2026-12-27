@@ -4,11 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../models/parcel_status.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/parcel_provider.dart';
 import '../../widgets/parcel_detail_sheet.dart';
 import 'widgets/featured_parcel_card.dart';
 import 'widgets/home_header.dart';
-import 'widgets/home_quick_actions.dart';
 import 'widgets/home_status_counter.dart';
 import 'widgets/recent_parcel_tile.dart';
 
@@ -33,12 +33,33 @@ class _HomeScreenState extends State<HomeScreen> {
       if (group != null) 'group': group.name,
       if (trackingId != null && trackingId.isNotEmpty) 'tracking': trackingId,
     };
-    context.go(Uri(path: '/parcels', queryParameters: query).toString());
+    final auth = context.read<AuthProvider?>();
+    final path = auth?.isAdmin == true ? '/admin/cargo' : '/cargo';
+    context.go(Uri(path: path, queryParameters: query).toString());
+  }
+
+  Future<void> _savePricing(
+    String documentId,
+    double weightKg,
+    int basePriceMnt,
+  ) {
+    return context.read<ParcelProvider>().saveCargoPricing(
+      documentId: documentId,
+      weightKg: weightKg,
+      basePriceMnt: basePriceMnt,
+    );
+  }
+
+  Future<void> _advanceStatus(String documentId) {
+    return context.read<ParcelProvider>().advanceCargoStatus(
+      documentId: documentId,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ParcelProvider>();
+    final isAdmin = context.read<AuthProvider?>()?.isAdmin == true;
     if (provider.state == ParcelLoadState.initial ||
         provider.state == ParcelLoadState.loading) {
       return const Scaffold(
@@ -57,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final parcels = provider.parcels;
     final recentParcels = [...parcels]
-      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final featuredParcel = recentParcels
         .where((parcel) => parcel.status == ParcelStatus.transit)
         .firstOrNull;
@@ -117,20 +138,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 12),
                     FeaturedParcelCard(
                       parcel: featuredParcel,
-                      onTap: () => showParcelDetails(context, featuredParcel),
+                      onTap: () => showParcelDetails(
+                        context,
+                        featuredParcel,
+                        isAdmin: isAdmin,
+                        onSavePricing: isAdmin ? _savePricing : null,
+                        onAdvanceStatus: isAdmin ? _advanceStatus : null,
+                      ),
                     ),
                   ],
-                  const SizedBox(height: 26),
-                  const HomeSectionHeading(title: 'Түргэн үйлдэл'),
-                  const SizedBox(height: 14),
-                  HomeQuickActions(
-                    onAdd: () => context.go('/add'),
-                    onAll: () => _openParcels(),
-                    onTransit: () =>
-                        _openParcels(group: ParcelStatusGroup.transit),
-                    onArrived: () =>
-                        _openParcels(group: ParcelStatusGroup.arrived),
-                  ),
                   const SizedBox(height: 26),
                   HomeSectionHeading(
                     title: 'Сүүлийн ачаанууд',
@@ -146,7 +162,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: RecentParcelTile(
                           parcel: parcel,
-                          onTap: () => showParcelDetails(context, parcel),
+                          onTap: () => showParcelDetails(
+                            context,
+                            parcel,
+                            isAdmin: isAdmin,
+                            onSavePricing: isAdmin ? _savePricing : null,
+                            onAdvanceStatus: isAdmin ? _advanceStatus : null,
+                          ),
                         ),
                       ),
                 ],

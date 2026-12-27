@@ -94,6 +94,7 @@ class _RegisterParcelTabState extends State<_RegisterParcelTab> {
       timeline: [ParcelTimelineEntry(title: 'Захиалга бүртгэгдлээ', time: now)],
       ownerName: account.name,
       ownerPhone: account.phone,
+      ownerStudentId: account.studentId,
     );
 
     try {

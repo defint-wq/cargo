@@ -36,6 +36,8 @@ GoRouter createAppRouter(AuthProvider auth) => GoRouter(
       return '/';
     }
     if (location == '/add' && !auth.isAdmin) return '/';
+    if (location.startsWith('/admin') && !auth.isAdmin) return '/cargo';
+    if (location == '/cargo' && auth.isAdmin) return '/admin/cargo';
     return null;
   },
   routes: [
@@ -65,8 +67,35 @@ GoRouter createAppRouter(AuthProvider auth) => GoRouter(
         StatefulShellBranch(
           routes: [
             GoRoute(
+              path: '/cargo',
+              builder: (context, state) => ParcelsScreen(
+                isAdmin: false,
+                group: ParcelStatusGroup.values
+                    .where(
+                      (group) =>
+                          group.name == state.uri.queryParameters['group'],
+                    )
+                    .firstOrNull,
+                trackingId: state.uri.queryParameters['tracking'],
+              ),
+            ),
+            GoRoute(
               path: '/parcels',
               builder: (context, state) => ParcelsScreen(
+                isAdmin: false,
+                group: ParcelStatusGroup.values
+                    .where(
+                      (group) =>
+                          group.name == state.uri.queryParameters['group'],
+                    )
+                    .firstOrNull,
+                trackingId: state.uri.queryParameters['tracking'],
+              ),
+            ),
+            GoRoute(
+              path: '/admin/cargo',
+              builder: (context, state) => ParcelsScreen(
+                isAdmin: true,
                 group: ParcelStatusGroup.values
                     .where(
                       (group) =>

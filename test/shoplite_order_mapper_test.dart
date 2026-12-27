@@ -29,6 +29,7 @@ void main() {
       ownerUid: 'firebase-user-id',
       ownerName: 'Cargo owner',
       ownerPhone: '99112233',
+      ownerStudentId: 'B123456',
       orderData: orderData,
       importedAt: importedAt,
     );
@@ -39,7 +40,7 @@ void main() {
     expect(parcel.weightKg, isNull);
     expect(parcel.priceMnt, isNull);
     expect(parcel.createdAt, orderCreatedAt);
-    expect(parcel.updatedAt, importedAt);
+    expect(parcel.updatedAt, orderCreatedAt);
     expect(parcel.ownerName, 'Cargo owner');
     expect(parcel.ownerPhone, '99112233');
     expect(parcel.items, hasLength(2));
@@ -60,6 +61,10 @@ void main() {
     expect(cargoData.containsKey('weightKg'), isFalse);
     expect(cargoData.containsKey('priceMnt'), isFalse);
     expect(cargoData['items'], orderData['items']);
+    expect(cargoData['createdAt'], Timestamp.fromDate(orderCreatedAt));
+    expect(cargoData['updatedAt'], Timestamp.fromDate(orderCreatedAt));
+    expect(cargoData['basePriceMnt'], 0);
+    expect(cargoData['totalPriceMnt'], 0);
   });
 
   test('tracking code is uppercase Latin alphanumeric and 8-20 characters', () {

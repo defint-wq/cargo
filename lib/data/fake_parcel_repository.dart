@@ -2,7 +2,7 @@ import '../models/parcel.dart';
 import '../models/parcel_status.dart';
 import 'parcel_repository.dart';
 
-class FakeParcelRepository implements ParcelRepository {
+class FakeParcelRepository implements ParcelRepository, ParcelStreamRepository {
   FakeParcelRepository({List<Parcel>? parcels})
     : _parcels = List.of(parcels ?? sampleParcels);
 
@@ -100,5 +100,40 @@ class FakeParcelRepository implements ParcelRepository {
     required String userId,
     required String ownerName,
     required String ownerPhone,
+    String ownerStudentId = '',
   }) async {}
+
+  @override
+  Future<void> saveCargoPricing({
+    required String documentId,
+    required double weightKg,
+    required int basePriceMnt,
+  }) async {}
+
+  @override
+  Future<void> advanceCargoStatus({required String documentId}) async {}
+
+  @override
+  Stream<List<Parcel>> watchParcels({
+    required String userId,
+    bool isAdmin = false,
+  }) {
+    return Stream.value(
+      List.unmodifiable(
+        isAdmin
+            ? _parcels
+            : _parcels.where((parcel) => parcel.userId == userId),
+      ),
+    );
+  }
+
+  @override
+  Stream<void> watchShopLiteOrders({
+    required String userId,
+    required String ownerName,
+    required String ownerPhone,
+    String ownerStudentId = '',
+  }) {
+    return const Stream<void>.empty();
+  }
 }

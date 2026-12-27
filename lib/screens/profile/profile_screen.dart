@@ -19,6 +19,9 @@ class ProfileScreen extends StatelessWidget {
     final cargoId =
         auth?.uid ??
         (activeRole == ProfileRole.user ? 'demo-user' : 'demo-admin');
+    final studentId =
+        auth?.account?.studentId ??
+        (activeRole == ProfileRole.user ? 'demo-student' : '');
     return Scaffold(
       appBar: AppBar(title: const Text('Профайл')),
       body: SafeArea(
@@ -29,6 +32,7 @@ class ProfileScreen extends StatelessWidget {
             _UserCard(
               role: activeRole,
               cargoId: cargoId,
+              studentId: studentId,
               name: auth?.account?.name ?? '',
             ),
             if (auth != null) ...[
@@ -46,11 +50,13 @@ class _UserCard extends StatelessWidget {
   const _UserCard({
     required this.role,
     required this.cargoId,
+    required this.studentId,
     required this.name,
   });
 
   final ProfileRole role;
   final String cargoId;
+  final String studentId;
   final String name;
 
   @override
@@ -95,13 +101,13 @@ class _UserCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Cargo ID',
+                  'Оюутны ID',
                   style: Theme.of(context).textTheme.labelSmall
                       ?.copyWith(color: Colors.white60),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  cargoId,
+                  studentId.isNotEmpty ? studentId : cargoId,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: const Color(0xFFBFDBFE),
                     fontWeight: FontWeight.w600,

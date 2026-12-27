@@ -9,23 +9,32 @@ class BottomNav extends StatelessWidget {
   const BottomNav({
     required this.currentIndex,
     required this.onTap,
+    this.isAdmin = false,
     this.showArrivalDot = false,
     super.key,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final bool isAdmin;
   final bool showArrivalDot;
 
-  static const _items = [
+  static const _userItems = [
     (label: 'Нүүр', icon: LucideIcons.house),
     (label: 'Ачаа', icon: LucideIcons.package),
     (label: 'Бүртгэх', icon: LucideIcons.circlePlus),
     (label: 'Профайл', icon: LucideIcons.userRound),
   ];
 
+  static const _adminItems = [
+    (label: 'Нүүр', icon: LucideIcons.house),
+    (label: 'Ачаа', icon: LucideIcons.package),
+    (label: 'Профайл', icon: LucideIcons.userRound),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final items = isAdmin ? _adminItems : _userItems;
     return SafeArea(
       minimum: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       child: ClipRRect(
@@ -80,7 +89,7 @@ class BottomNav extends StatelessWidget {
                 ),
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final itemWidth = constraints.maxWidth / _items.length;
+                    final itemWidth = constraints.maxWidth / items.length;
 
                     return Stack(
                       children: [
@@ -119,11 +128,11 @@ class BottomNav extends StatelessWidget {
                         ),
                         Row(
                           children: [
-                            for (var index = 0; index < _items.length; index++)
+                            for (var index = 0; index < items.length; index++)
                               Expanded(
                                 child: _NavItem(
-                                  label: _items[index].label,
-                                  icon: _items[index].icon,
+                                  label: items[index].label,
+                                  icon: items[index].icon,
                                   selected: index == currentIndex,
                                   showDot: index == 1 && showArrivalDot,
                                   onTap: () => onTap(index),

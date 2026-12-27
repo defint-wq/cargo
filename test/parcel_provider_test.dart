@@ -74,5 +74,16 @@ class _FailingParcelRepository implements ParcelRepository {
     required String userId,
     required String ownerName,
     required String ownerPhone,
+    String ownerStudentId = '',
   }) async {}
+
+  @override
+  Future<void> saveCargoPricing({
+    required String documentId,
+    required double weightKg,
+    required int basePriceMnt,
+  }) async {}
+
+  @override
+  Future<void> advanceCargoStatus({required String documentId}) async {}
 }
